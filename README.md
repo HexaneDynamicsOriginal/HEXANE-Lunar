@@ -55,3 +55,18 @@ sha256sum -c SHA256SUMS
 The prebuilt Linux renderer is included. To rebuild it on Zorin with GCC and GdkPixbuf development files, run `gcc -O3 source/selene/moon.c -o source/selene/render -lm $(pkg-config --libs gdk-pixbuf-2.0)` before rebuilding the archive. The relief data is supplied separately from the executable inside source/selene.
 
 The release was tested against an isolated home and in-memory GNOME settings with a Zorin Taskbar schema. Live rendering and Shell behavior still require a Zorin session.
+## Desktop showcase
+
+![Lunar desktop](screenshots/desktop.webp)
+
+### Before Lunar
+![Original desktop](screenshots/before.webp)
+
+### Customisation
+![HEXANE Settings](screenshots/settings.webp)
+![Orbit settings](screenshots/orbit-settings.webp)
+![Recovery](screenshots/recovery.webp)
+
+### Companion projects
+![JARVIS](screenshots/jarvis.webp)
+![PULSE](screenshots/pulse.webp)
