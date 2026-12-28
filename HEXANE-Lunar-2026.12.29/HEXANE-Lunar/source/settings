@@ -1,0 +1,1538 @@
+#!/usr/bin/python3
+"""HEXANE Settings 3.0 • local desktop control centre"""
+import os,sys,io,json,time,tempfile,re,uuid,subprocess,threading,socket,struct,math,shutil,datetime,collections
+from pathlib import Path
+if __name__=='__main__' and sys.argv[1:]==['--pulse-collect']:
+    exec("import time,os,sys,json,tempfile,datetime,fcntl\nfrom pathlib import Path\nfrom gi.repository import GLib\nHIST=Path(GLib.get_user_state_dir())/'hexane-pulse/nerds.json'\ndef update(d,t,cpu,ram,awake,stamp):\n    d.setdefault('start',stamp)\n    d['last']=stamp\n    d['seconds']=d.get('seconds',0)+awake\n    d['samples']=d.get('samples',0)+1\n    day=datetime.date.fromtimestamp(stamp).isoformat()\n    days=d.setdefault('days',{})\n    today=days.setdefault(day,{})\n    for old in sorted(days)[:-30]:del days[old]\n    for name,v in [('cpu',t),('load',cpu),('ram',ram)]:\n        if v is None:continue\n        for table in (d,today):\n            r=table.setdefault(name,[0,0,v,v])\n            r[0]+=1;r[1]+=v;r[2]=min(r[2],v);r[3]=max(r[3],v)\n    if t is not None:\n        bins=d.setdefault('bins',[0]*5)\n        bins[sum(t>=v for v in (40,55,70,85))]+=1\ndef capture(d,prev=None):\n    try:t=sensors()[0]\n    except OSError:t=None\n    try:\n        m={l.split(':')[0]:int(l.split()[1]) for l in Path('/proc/meminfo').read_text().splitlines()}\n        ram=100*(1-m['MemAvailable']/m['MemTotal'])\n    except (OSError,ValueError,KeyError,IndexError,ZeroDivisionError):ram=None\n    vals=list(map(int,Path('/proc/stat').read_text().splitlines()[0].split()[1:9]))\n    cur=(time.monotonic(),sum(vals),sum(vals[3:5]))\n    elapsed=0;load=None\n    if prev and 0<cur[0]-prev[0]<95:\n        elapsed=cur[0]-prev[0]\n        if cur[1]>prev[1]:load=max(0,min(100,100*(1-(cur[2]-prev[2])/(cur[1]-prev[1]))))\n    update(d,t,load,ram,elapsed,time.time())\n    return cur\ndef collect():\n    HIST.parent.mkdir(mode=0o700,parents=True,exist_ok=True)\n    with open(HIST.with_suffix('.lock'),'a') as lock:\n        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)\n        d=load(HIST,{})\n        prev=None\n        while True:\n            prev=capture(d,prev)\n            store(HIST,d)\n            time.sleep(60)\n\ndef need(condition,msg):\n    if not condition:raise ValueError(msg)\ndef load(p,default=None):\n    need(not p.is_symlink(),'Linked file left alone.')\n    if not p.exists():return default\n    need(p.is_file() and p.stat().st_size<=524288,'Unexpected settings file.')\n    def unique(pairs):\n        obj=dict(pairs);need(len(obj)==len(pairs),'Duplicate fields.');return obj\n    v=json.loads(p.read_bytes(),object_pairs_hook=unique)\n    need(type(v) is dict,'Expected a settings object.')\n    return v\ndef store(p,v):\n    need(not p.is_symlink() and not p.parent.is_symlink(),'Linked file left alone.')\n    p.parent.mkdir(parents=True,mode=0o700,exist_ok=True)\n    if v is None:p.unlink(missing_ok=True);return\n    data=json.dumps(v,ensure_ascii=False,indent=2,allow_nan=False).encode()\n    need(len(data)<=524288,'File too large.')\n    with tempfile.NamedTemporaryFile(dir=p.parent,delete=False) as f:\n        f.write(data);f.flush();os.fsync(f.fileno())\n    try:os.replace(f.name,p)\n    finally:Path(f.name).unlink(missing_ok=True)\ndef ptext(p):\n    try:return p.read_text(errors='replace').strip()\n    except OSError:return ''\ndef pnum(p):\n    try:return int(ptext(p))\n    except ValueError:return None\ndef tempval(x):\n    return x/1000 if x is not None and -20000<=x<=150000 else None\ndef sensors(sysroot=Path('/sys/class')):\n    readings={};package=[];cores=[];fallback=[]\n    for hw in sorted((sysroot/'hwmon').glob('hwmon*')):\n        chip=ptext(hw/'name') or hw.name\n        for f in sorted(hw.glob('temp[0-9]*_input')):\n            prefix=f.name.split('_')[0];v=tempval(pnum(f))\n            if v is None:continue\n            name=ptext(hw/(prefix+'_label')) or prefix\n            tag=chip+'   /   '+name\n            if tag in readings:tag+=' · '+hw.name\n            readings[tag]=v\n            if chip in ('coretemp','k10temp','zenpower','cpu_thermal'):\n                (package if name.lower().startswith(('package','tdie','tctl')) else cores).append(v)\n        for f in sorted(hw.glob('fan[0-9]*_input')):\n            v=pnum(f)\n            if v is not None and v>=0:readings[chip+'   /   '+f.name.split('_')[0]]=str(v)+' RPM'\n    for zone in sorted((sysroot/'thermal').glob('thermal_zone*')):\n        name=ptext(zone/'type')\n        if name not in ('x86_pkg_temp','cpu-thermal','cpu_thermal','acpitz'):continue\n        v=tempval(pnum(zone/'temp'))\n        if v is not None:\n            if name!='acpitz':fallback.append(v)\n            if not package or name=='acpitz':readings[name]=v\n    return max(package or fallback or cores,default=None),readings\n\ncollect()")
+    sys.exit(0)
+import gi,cairo
+gi.require_version('Gtk','3.0')
+gi.require_version('Gdk','3.0')
+from gi.repository import Gtk,Gdk,GdkPixbuf,Gio,GLib,Pango
+D=Path(GLib.get_user_data_dir()); C=Path(GLib.get_user_config_dir())/'hexane-settings'
+CFG=C/'lunar.json';ACK=Path(GLib.get_user_runtime_dir())/'hexane-settings-applied'
+PRO=C/'profiles-v3.json'; UNDO=Path(GLib.get_user_state_dir())/'hexane-settings-v3/last.json'
+ROOT=D/'gnome-shell/extensions'
+MODULES={
+    'lunar':('lunar@hexane.local','hexane-lunar'),
+    'orbit':('orbit-power@hexane.local','hexane-orbit'),
+    'colours':('quick-colours@hexane.local','hexane-quick-colours'),
+    'motion':('lunar-motion@hexane.local','hexane-lunar-motion'),
+    'task':('zorin-taskbar@zorinos.com','zorin-taskbar')}
+def find(name):
+    folder,short=MODULES[name]
+    ident='org.gnome.shell.extensions.'+short
+    base=Gio.SettingsSchemaSource.get_default()
+    for d in [D,*map(Path,GLib.get_system_data_dirs())]:
+        p=d/'gnome-shell/extensions'/folder/'schemas'
+        if (p/'gschemas.compiled').is_file():
+            src=Gio.SettingsSchemaSource.new_from_directory(str(p),base,False)
+            schema=src.lookup(ident,False)
+            if schema:return Gio.Settings.new_full(schema,None,None)
+    schema=base.lookup(ident,True)
+    if schema:return Gio.Settings.new_full(schema,None,None)
+def need(condition,msg):
+    if not condition:raise ValueError(msg)
+def load(p,default=None):
+    need(not p.is_symlink(),'Linked file left alone.')
+    if not p.exists():return default
+    need(p.is_file() and p.stat().st_size<=524288,'Unexpected settings file.')
+    def unique(pairs):
+        obj=dict(pairs);need(len(obj)==len(pairs),'Duplicate fields.');return obj
+    v=json.loads(p.read_bytes(),object_pairs_hook=unique)
+    need(type(v) is dict,'Expected a settings object.')
+    return v
+def store(p,v):
+    need(not p.is_symlink() and not p.parent.is_symlink(),'Linked file left alone.')
+    p.parent.mkdir(parents=True,mode=0o700,exist_ok=True)
+    if v is None:p.unlink(missing_ok=True);return
+    data=json.dumps(v,ensure_ascii=False,indent=2,allow_nan=False).encode()
+    need(len(data)<=524288,'File too large.')
+    with tempfile.NamedTemporaryFile(dir=p.parent,delete=False) as f:
+        f.write(data);f.flush();os.fsync(f.fileno())
+    try:os.replace(f.name,p)
+    finally:Path(f.name).unlink(missing_ok=True)
+PRESETS={'Moon Grey':('#17181D','#C4C7D0',94),'Lilac':('#211D2A','#D4BEFF',93),'Glacier':('#101924','#ABD9FF',90),'OLED':('#000000','#F4F5FA',100),'Dune':('#241F1A','#F2D3A1',94),'Sage':('#11211E','#ABDCCA',95)}
+# Each field has a single source of truth. Only these fields can be imported.
+SPEC={}
+def field(page,group,k,title,default=True,limits=None,help='',src='cfg'):
+    SPEC[k]=(page,group,title,default,limits,help,src)
+def num(p,g,k,t,v,a,b,unit,src='cfg'):
+    field(p,g,k,t,v,(a,b,unit),src=src)
+num('Desktop','Clock','size','Clock size',92,60,116,'px')
+num('Desktop','Clock','top','Distance from top',11,4,36,'half')
+field('Desktop','Clock','twelve','12-hour clock',False)
+field('Desktop','Widgets','weather','Weather and AQI',src='lunar')
+field('Desktop','Widgets','media','Media player',src='lunar')
+field('Desktop','Widgets','artTint','Tint player from artwork')
+field('Desktop','Widgets','liveBars','Live audio visualiser',help='Uses system playback only.')
+field('Desktop','Wallpaper','moon','Moon phase wallpaper',False,help='Replaces your current wallpaper with Selene.')
+field('Desktop','Wallpaper','lockMatch','Match lock wallpaper')
+field('Desktop','Wallpaper','unify','Use a consistent desktop font',False)
+field('Desktop','Selene','depth','Cursor parallax',help='On a clear desktop with Selene in Zoom layout.',src='motion')
+num('Desktop','Selene','distance','Moon travel',8,2,13,'px','motion')
+field('Desktop','Selene','unplugged','Allow parallax on battery',False,src='motion')
+field('Taskbar','Layout','panel','Adaptive taskbar',src='lunar',help='Merge the islands when a window is visible.')
+num('Taskbar','Layout','height','Island height',48,46,54,'px')
+num('Taskbar','Layout','opacity','Island opacity',72,40,100,'%')
+num('Taskbar','Layout','joined','Full bar opacity',80,40,100,'%')
+num('Taskbar','Layout','speed','Morph duration',320,120,600,'ms')
+num('Taskbar','Hover','zoom','Hover magnification',120,100,128,'%','motion')
+field('Taskbar','Hover','show-window-previews','Live window previews',src='task')
+num('Taskbar','Hover','window-preview-size','Preview size',200,120,360,'px','task')
+field('Quick Settings','Palette','custom','Custom colours',src='colours')
+field('Quick Settings','Palette','background','Background','#17181D',src='colours')
+field('Quick Settings','Palette','accentHex','Accent','#C4C7D0',src='colours')
+num('Quick Settings','Palette','alpha','Background opacity',94,65,100,'%','colours')
+field('Quick Settings','Panel','pulse','Show PULSE in Quick Settings')
+field('Quick Settings','Panel','accent','Wallpaper accents',help='Custom colours take priority inside Quick Settings.')
+field('Quick Settings','Panel','blur','Glass blur',src='lunar')
+field('Quick Settings','Surface','frost','Frosted Quick Settings',src='orbit')
+field('Motion','Windows','spring','Spring opening and closing')
+field('Motion','Windows','targets','Minimise into app icons')
+field('Motion','Windows','fade','Fade covered widgets')
+field('Motion','Windows','highlights','Pointer highlights')
+field('Motion','Windows','ecoMode','Adaptive performance',help='Pause blur and the visualiser on battery.')
+field('Motion','Timing','resize','Smooth maximise and restore',src='motion')
+num('Motion','Timing','duration','Window motion',260,170,360,'ms','motion')
+field('Motion','Timing','glass','Glass notification cards',src='motion')
+field('Motion','Timing','reveal','Soft unlock transition',src='orbit')
+field('Motion','Popovers','flowQuick','Pull Quick Settings into taskbar')
+field('Motion','Popovers','flowDate','Pull calendar into the clock')
+num('Motion','Popovers','flowTime','Opening time',305,180,480,'ms')
+field('Motion','Night sky','showStars','Shooting stars',help='On a clear desktop while plugged in.')
+num('Motion','Night sky','starTime','Average interval',60,20,180,'sec')
+for group,items in [
+ ('Media',[('player','Media island'),('announce','Show track changes')]),
+ ('System',[('active','Charging and unplugging'),('volume','Volume'),('brightness','Brightness'),('microphone','Microphone mute'),('caps','Caps Lock'),('bluetooth','Bluetooth devices')]),
+ ('Synapse',[('synapse','Phone connection'),('phone-low','Phone battery alerts'),('transfers','Transfer progress'),('study','Study Shield')]),
+ ('Preferences',[('filter','Filter duplicate banners'),('tones','Lunar sounds'),('spaces','Separate media workspace')])]:
+    for key,title in items:
+        field('Orbit',group,key,title,key not in ('tones','spaces'),help={'player':'Super + Shift + M','phone-low':'At 20%, 10% and 5%.','tones':'Sign-in, charging and file delivery.','spaces':'For newly opened supported media apps.'}.get(key,''),src='orbit')
+field('Devices','Integrations','drop','Synapse DropZone',help='Super + Shift + D',src='lunar')
+field('Devices','Integrations','studyFocus','Simplify desktop during Study Shield')
+COL=['custom','background','accentHex','alpha']
+DEFAULT={k:r[3] for k,r in SPEC.items()}
+def valid(k,v):
+    need(k in SPEC,'Unknown setting '+str(k)[:50])
+    t=type(DEFAULT[k])
+    need(type(v)==t,'Invalid type for '+k)
+    if t==str:need(re.fullmatch('#[0-9a-fA-F]{6}',v),'Invalid colour.')
+    if t==int:
+        a,b,_=SPEC[k][4];need(a<=v<=b,'Out of range: '+k)
+    return v
+def validate_name(n):
+    need(type(n)==str and n==n.strip() and 0<len(n)<=32 and n.isprintable(),'Use 1–32 printable characters.')
+    return n
+def unpack(v):
+    need(isinstance(v,dict) and v.get('format')=='hexane-settings-v3' and set(v)=={'format','name','settings'},'Choose a HEXANE 3 profile.')
+    d=v['settings'];need(type(d)==dict and d,'Empty configuration.')
+    for k,x in d.items():valid(k,x)
+    return validate_name(v['name']),d
+def encode(n,d):return dict(format='hexane-settings-v3',name=n,settings=d)
+def source(k):return SPEC[k][-1]
+def instant(k):return source(k) not in ('cfg','lunar')
+def fmt(k,v):
+    if type(v)==bool:return 'On' if v else 'Off'
+    if type(v)==str:return v
+    unit=SPEC[k][4][2]
+    return ('%g%%'%(v/2)) if unit=='half' else str(v)+('%' if unit=='%' else ' '+unit)
+class Model:
+    def __init__(self,init=True):
+        self.gs={};self.missing=[]
+        for n in MODULES:
+            try:
+                ob=find(n)
+                if ob:self.gs[n]=ob
+                else:self.missing.append(n)
+            except GLib.Error:self.missing.append(n)
+        need('lunar' in self.gs and CFG.is_file(),'Lunar settings unavailable.')
+        self.keys=[]
+        ext=(ROOT/MODULES['lunar'][0]/'extension.js')
+        hasfx=ext.is_file() and 'flowQuick' in ext.read_text()
+        for k in SPEC:
+            src=source(k)
+            if src=='cfg':
+                if hasfx or k not in ('flowQuick','flowDate','flowTime','showStars','starTime','ecoMode'):self.keys.append(k)
+            elif src in self.gs and self.gs[src].props.settings_schema.has_key('palette' if src=='colours' else k):self.keys.append(k)
+        self.now=self.read();self.keys=list(self.now)
+        self.draft=self.now.copy()
+        self.profiles=load(PRO)
+        if self.profiles is None:
+            self.profiles={'Personal':self.now.copy(),'Family':self.now.copy()}
+            if init:store(PRO,self.profiles)
+        for n,d in self.profiles.items():unpack(encode(n,d))
+        self.recent=None
+    def read(self):
+        cfg=load(CFG);out={}
+        need(cfg is not None,'Lunar configuration is missing.')
+        for k in self.keys:
+            src=source(k)
+            if src=='cfg':v=cfg.get(k,DEFAULT[k])
+            elif src=='colours':v=self.gs[src].get_value('palette').unpack()[COL.index(k)]
+            else:v=self.gs[src].get_value(k).unpack()
+            if k=='window-preview-size' and not 120<=v<=360 and not hasattr(self,'now'):continue
+            out[k]=valid(k,v)
+        return out
+    def pending(self):return {k:v for k,v in self.draft.items() if self.now[k]!=v}
+    def changes(self,values):
+        return {k:valid(k,v) for k,v in values.items() if k in self.now and self.now[k]!=v}
+    def save_profile(self,n,d):
+        validate_name(n)
+        need(n in self.profiles or len(self.profiles)<32,'Up to 32 profiles are supported.')
+        need(n in self.profiles or all(x.casefold()!=n.casefold() for x in self.profiles),'This name is already in use.')
+        if d is not None:unpack(encode(n,d))
+        need(load(PRO)==self.profiles,'Profiles changed in another window. Reopen Settings.')
+        after=self.profiles.copy()
+        if d is None:del after[n]
+        else:after[n]=dict(d)
+        store(PRO,after);self.profiles=after
+    def commit(self,values,save_undo=False):
+        delta=self.changes(values)
+        if not delta:return None
+        live=self.read()
+        if save_undo:need(self.now==live,'Desktop changed while reviewing. Reload before switching.')
+        touched=set(delta)
+        if touched.intersection(COL):touched.update(COL)
+        need(all(live[k]==self.now[k] for k in touched),'Settings changed elsewhere. Reload before applying.')
+        combined={**live,**delta}
+        writes=[];seen=set()
+        original=load(CFG);cfg=original.copy()
+        reload_lunar=False
+        for k,v in delta.items():
+            src=source(k)
+            if not instant(k):reload_lunar=True
+            if src=='cfg':cfg[k]=v;continue
+            key='palette' if src=='colours' else k
+            if (src,key) in seen:continue
+            ob=self.gs[src];seen.add((src,key))
+            need(ob.is_writable(key),'Locked preference: '+key)
+            new=GLib.Variant('(bssu)',tuple(combined[x] for x in COL)) if src=='colours' else GLib.Variant('b' if type(v)==bool else 'i',v)
+            need(ob.props.settings_schema.get_key(key).range_check(new),'Unsupported value for '+key)
+            writes.append((ob,key,ob.get_user_value(key),new))
+        if reload_lunar:cfg['token']=uuid.uuid4().hex
+        before=load(UNDO) if save_undo else None
+        if save_undo:store(UNDO,{'before':{k:live[k] for k in delta},'after':delta})
+        done=[]
+        try:
+            for ob,k,old,new in writes:
+                need(ob.set_value(k,new),'Unable to save '+k);done.append((ob,k,old,new))
+            Gio.Settings.sync()
+            for ob,k,old,new in writes:need(ob.get_value(k)==new,'Could not verify '+k)
+            if reload_lunar:
+                need(load(CFG)==original,'Lunar changed during save.')
+                store(CFG,cfg)
+            check=self.read()
+            need(all(check[k]==v for k,v in delta.items()),'Could not verify changes.')
+        except BaseException:
+            for ob,k,old,new in reversed(done):
+                if ob.get_value(k)==new:
+                    if old is None:ob.reset(k)
+                    else:ob.set_value(k,old)
+            Gio.Settings.sync()
+            if save_undo:store(UNDO,before)
+            if reload_lunar and load(CFG)==cfg:store(CFG,original)
+            raise
+        keep={k:v for k,v in self.pending().items() if k not in delta}
+        self.now=check;self.draft={**check,**keep}
+        return cfg.get('token') if reload_lunar else None
+    def undo_values(self):
+        state=load(UNDO)
+        need(state and set(state)=={'before','after'} and set(state['before'])==set(state['after']),'No profile switch to undo.')
+        need(all(self.now.get(k)==v for k,v in state['after'].items()),'These settings have changed since the switch. Review your profiles instead.')
+        return state['before']
+
+def metrics():
+    cpu=list(map(int,Path('/proc/stat').read_text().splitlines()[0].split()[1:9]))
+    mem={l.split(':')[0]:int(l.split()[1]) for l in Path('/proc/meminfo').read_text().splitlines()}
+    disk=shutil.disk_usage(Path.home())
+    details=['Unavailable','Unavailable']
+    for p in Path('/sys/class/thermal').glob('thermal_zone*'):
+        try:
+            if (p/'type').read_text().strip()=='x86_pkg_temp':details[0]=str(round(int((p/'temp').read_text())/1000))+' °C'
+        except (ValueError,OSError):pass
+    for p in Path('/sys/class/power_supply').glob('BAT*'):
+        try:details[1]=(p/'capacity').read_text().strip()+'%  ·  '+(p/'status').read_text().strip()
+        except OSError:pass
+    return (sum(cpu),sum(cpu[3:5])),['%.1f of %.1f GiB'%((mem['MemTotal']-mem['MemAvailable'])/2**20,mem['MemTotal']/2**20),'%.1f GiB free'%(disk.free/2**30),*details]
+BUS='com.hexane.Synapse1'
+def syn(method,params):
+    return Gio.bus_get_sync(Gio.BusType.SESSION,None).call_sync(BUS,'/com/hexane/Synapse1','org.freedesktop.DBus.Properties' if method=='GetAll' else BUS,method,params,None,Gio.DBusCallFlags.NO_AUTO_START,1200,None).unpack()
+def connections():
+    phone='Synapse unavailable'
+    shield='Status unavailable'
+    try:
+        d=syn('GetAll',GLib.Variant('(s)',(BUS,)))[0]
+        phone='Disconnected'
+        if d['Connected']:
+            phone='Connected'+('  ·  %s%%'%d['Battery'] if 0<=d['Battery']<=100 else '')+('  ·  Charging' if d['Charging'] else '')
+    except Exception:pass
+    try:
+        with socket.socket(socket.AF_UNIX) as sock:
+            sock.settimeout(1)
+            sock.connect('/run/study-shield/shield.sock')
+            if struct.unpack('3i',sock.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))[1]!=0:raise ValueError()
+            sock.sendall(b'{"type":"GET_STATE"}\n')
+            data=json.loads(sock.makefile('rb').readline(16384))
+            if data['ok'] and type(data['state']['active']) is bool:shield='Study session active' if data['state']['active'] else 'Off'
+    except Exception:pass
+    return phone,shield
+
+# PULSE Pro. Hardware data stays in the user's session.
+import platform,hashlib
+PLOG=Path(GLib.get_user_state_dir())/'hexane-pulse/health.json'
+def ptext(p):
+    try:return p.read_text(errors='replace').strip()
+    except OSError:return ''
+def pnum(p):
+    try:return int(ptext(p))
+    except ValueError:return None
+def tempval(x):
+    return x/1000 if x is not None and -20000<=x<=150000 else None
+def sensors(sysroot=Path('/sys/class')):
+    readings={};package=[];cores=[];fallback=[]
+    for hw in sorted((sysroot/'hwmon').glob('hwmon*')):
+        chip=ptext(hw/'name') or hw.name
+        for f in sorted(hw.glob('temp[0-9]*_input')):
+            prefix=f.name.split('_')[0];v=tempval(pnum(f))
+            if v is None:continue
+            name=ptext(hw/(prefix+'_label')) or prefix
+            tag=chip+'   /   '+name
+            if tag in readings:tag+=' · '+hw.name
+            readings[tag]=v
+            if chip in ('coretemp','k10temp','zenpower','cpu_thermal'):
+                (package if name.lower().startswith(('package','tdie','tctl')) else cores).append(v)
+        for f in sorted(hw.glob('fan[0-9]*_input')):
+            v=pnum(f)
+            if v is not None and v>=0:readings[chip+'   /   '+f.name.split('_')[0]]=str(v)+' RPM'
+    for zone in sorted((sysroot/'thermal').glob('thermal_zone*')):
+        name=ptext(zone/'type')
+        if name not in ('x86_pkg_temp','cpu-thermal','cpu_thermal','acpitz'):continue
+        v=tempval(pnum(zone/'temp'))
+        if v is not None:
+            if name!='acpitz':fallback.append(v)
+            if not package or name=='acpitz':readings[name]=v
+    return max(package or fallback or cores,default=None),readings
+def sample():
+    cpu,values=metrics()
+    temp,table=sensors()
+    ram={l.split(':')[0]:int(l.split()[1]) for l in Path('/proc/meminfo').read_text().splitlines() if ':' in l}
+    pct=100*(1-ram['MemAvailable']/ram['MemTotal'])
+    return time.time(),cpu,pct,temp,table,values
+def wear(p):
+    a,b=p.get('EnergyFull',0),p.get('EnergyFullDesign',0)
+    v=100*a/b if a>0 and b>0 else p.get('Health')
+    return round(v,2) if isinstance(v,(int,float)) and 0<v<=150 else None
+import subprocess
+UNIT=Path(GLib.get_user_config_dir())/'systemd/user/hexane-pulse-stats.service'
+def unitcode():
+    path=str(Path(GLib.get_user_data_dir())/'hexane-settings/settings.py')
+    if any(x in path for x in '\\"\n\r$%'):raise ValueError('Unsupported Settings path.')
+    return f"""[Unit]
+Description=HEXANE PULSE local statistics
+[Service]
+ExecStart=/usr/bin/python3 -I "{path}" --pulse-collect
+Nice=15
+UMask=0077
+NoNewPrivileges=yes
+[Install]
+WantedBy=default.target
+"""
+def control(*args):
+    r=subprocess.run(['/usr/bin/systemctl','--user',*args],capture_output=True,text=True,timeout=8)
+    if r.returncode:raise ValueError(r.stderr.strip()[:220] or 'User service unavailable')
+def tracking(start):
+    if UNIT.is_symlink() or (UNIT.exists() and UNIT.read_text()!=unitcode()):raise ValueError('Different service found. Left alone.')
+    if start:
+        if not UNIT.exists():
+            UNIT.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+            with UNIT.open('x') as f:f.write(unitcode())
+        control('daemon-reload')
+        control('enable','--now',UNIT.name)
+    elif UNIT.exists():
+        control('disable','--now',UNIT.name)
+        UNIT.unlink()
+        control('daemon-reload')
+import time,os,sys,json,tempfile,datetime,fcntl
+from pathlib import Path
+from gi.repository import GLib
+HIST=Path(GLib.get_user_state_dir())/'hexane-pulse/nerds.json'
+def ndate(t):return datetime.datetime.fromtimestamp(t).strftime('%d %b %Y  %H:%M')
+def span(s):
+    h,m=divmod(int(s)//60,60)
+    return (f'{h//24}d ' if h>=24 else '')+f'{h%24}h {m}m' if s>=60 else f'{int(s)}s'
+def parseboots(text):
+    found=set()
+    for l in text.splitlines():
+        row=l.split()
+        if not row or row[0] not in ('shutdown','reboot'):continue
+        stamp=re.search(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:[+-]\d\d:?\d\d|Z)?',l)
+        if stamp:
+            try:found.add((int(datetime.datetime.fromisoformat(stamp[0]).timestamp()),row[0]))
+            except (ValueError,OverflowError):pass
+    return found
+def ncmd(*args):
+    try:
+        r=subprocess.run(args,timeout=4,env=dict(os.environ,LC_ALL='C'),capture_output=True,text=True,errors='replace')
+        return r.stdout if not r.returncode else ''
+    except (OSError,subprocess.SubprocessError):return ''
+def bootstats():
+    events=set()
+    for p in ['/var/log/wtmp.1','/var/log/wtmp']:
+        if Path(p).is_file():events.update(parseboots(ncmd('/usr/bin/last','-x','--time-format','iso','-f',p,'reboot','shutdown')))
+    boots=[];offs=[];lengths=[];restarts=0;last=None
+    for stamp,kind in sorted(events):
+        if kind=='reboot':
+            if last and last[1]=='shutdown' and stamp-last[0]<=120:restarts+=1
+            boots.append(stamp)
+        else:
+            if last and last[1]=='reboot':lengths.append(stamp-last[0])
+            offs.append(stamp)
+        last=(stamp,kind)
+    rows=[('Current uptime',puptime())]
+    if events:
+        rows+=[('Earliest retained event',ndate(min(events)[0])),('Boot records',f'{len(boots):,}'),('Shutdown records',f'{len(offs):,}'),('Boots within 2 min of shutdown',str(restarts))]
+        if offs:rows.append(('Most recent shutdown',ndate(offs[-1])))
+        if lengths:rows.extend([('Mean completed session',span(sum(lengths)/len(lengths))),('Longest completed session',span(max(lengths)))])
+    else:rows.append(('Boot and shutdown records','wtmp unavailable'))
+    ids=set(re.findall(r'(?m)^\s*-?\d+\s+([0-9a-f]{32})\b',ncmd('/usr/bin/journalctl','--list-boots','--no-pager','-q')))
+    if ids:rows.append(('Boots visible in journal',str(len(ids))))
+    return rows
+def nread():
+    try:data=load(HIST,{})
+    except Exception:data=None
+    return data,bootstats()
+
+def puptime():
+    try:
+        minutes=int(float(ptext(Path('/proc/uptime')).split()[0])//60)
+        return f'{minutes//1440} d {minutes//60%24} h {minutes%60} min'
+    except (ValueError,IndexError,OSError):return '—'
+def daily(p,log=PLOG):
+    current=wear(p)
+    if current is None:return [],''
+    try:
+        day=datetime.date.today().toordinal()
+        identity=[str(p.get(k) or '') for k in ('NativePath','Vendor','Model','Serial')]
+        if identity[-1]:identity=identity[-1:]
+        group=hashlib.sha256(json.dumps(identity).encode()).hexdigest()[:24]
+        data=load(log,{})
+        if data.get('pack')!=group:data={'pack':group,'days':[]}
+        points=[(int(t),float(v)) for t,v in data['days'] if 0<=day-int(t)<90 and 0<float(v)<=150]
+        if not points or points[-1][0]!=day:
+            points.append((day,current));store(log,{'pack':group,'days':points})
+        return points,''
+    except Exception:return [],'Could not update local battery history.'
+def udisks():
+    bus=Gio.bus_get_sync(Gio.BusType.SYSTEM,None)
+    service='org.freedesktop.UDisks2';root='/org/freedesktop/UDisks2'
+    def call(path,iface,method,args=None):
+        return bus.call_sync(service,path,iface,method,args,None,Gio.DBusCallFlags.NO_AUTO_START,2300,None).unpack()[0]
+    objects=call(root,'org.freedesktop.DBus.ObjectManager','GetManagedObjects')
+    def attributes(path):
+        return call(path,service+'.NVMe.Controller','SmartGetAttributes',GLib.Variant('(a{sv})',({'auth.no_user_interaction':GLib.Variant('b',True)},)))
+    return disks(objects,attributes)
+def disks(objects,attributes):
+    prefix='org.freedesktop.UDisks2.'
+    names={}
+    for path,interfaces in objects.items():
+        block=interfaces.get(prefix+'Block',{})
+        dev=path.split('/')[-1]
+        if re.fullmatch('nvme[0-9]+n[0-9]+|sd[a-z]+|vd[a-z]+',dev):names[block.get('Drive')]=dev
+    drives=[]
+    for path,interfaces in objects.items():
+        d=interfaces.get(prefix+'Drive',{})
+        nv=interfaces.get(prefix+'NVMe.Controller')
+        ata=interfaces.get(prefix+'Drive.Ata')
+        if not d or d.get('Optical') or (nv is None and ata is None and path not in names):continue
+        title=' '.join(x.strip() for x in [d.get('Vendor',''),d.get('Model','')] if x.strip()) or names.get(path,'Drive')
+        lines=[];flags=[]
+        size=d.get('Size',0)
+        if size:lines.append(('Capacity',f'{size/1e9:.1f} GB'))
+        lines.append(('Interface','NVMe' if nv is not None else 'ATA' if ata is not None else d.get('ConnectionBus') or 'Other'))
+        ctrl=nv if nv is not None else ata or {}
+        stamp=ctrl.get('SmartUpdated',0)
+        if stamp:
+            lines.append(('SMART sample',datetime.datetime.fromtimestamp(stamp).strftime('%d %b %Y   %H:%M')))
+            t=ctrl.get('SmartTemperature',0)
+            if 200<t<450:lines.append(('Drive temperature',f'{t-273.15:.0f} °C'))
+            h=ctrl.get('SmartPowerOnHours') if nv is not None else ctrl.get('SmartPowerOnSeconds',-1)/3600
+            if h is not None and h>=0:lines.append(('Power-on time',f'{h:,.0f} h'))
+            if nv is not None:
+                if 'SmartCriticalWarning' in nv:
+                    warn=nv['SmartCriticalWarning']
+                    if warn:flags.append('Controller warning · '+', '.join(warn))
+                    else:lines.append(('Critical warnings','None reported'))
+            elif ata is not None and 'SmartFailing' in ata:
+                if ata['SmartFailing']:flags.append('Drive reports a failing SMART status')
+                else:lines.append(('SMART status','No failure reported'))
+                if ata.get('SmartNumBadSectors',-1)>=0:lines.append(('Bad sectors',str(ata['SmartNumBadSectors'])))
+        else:lines.append(('SMART sample','Unavailable'))
+        if nv is not None:
+            try:a=attributes(path)
+            except Exception:a={}
+            if not a:lines.append(('NVMe wear counters','Unavailable'))
+            for key,name in [('percent_used','Rated endurance used'),('avail_spare','Available spare'),('spare_thresh','Spare threshold'),('total_data_written','Data written'),('total_data_read','Data read'),('power_cycles','Power cycles'),('unsafe_shutdowns','Unsafe shutdowns'),('media_errors','Media integrity errors')]:
+                if key not in a:continue
+                v=a[key]
+                lines.append((name,f'{v/1e12:.2f} TB' if key.startswith('total_') else f'{v:,}'+('%' if key in ('percent_used','avail_spare','spare_thresh') else '')))
+            if a.get('media_errors',0)>0:flags.append('Drive has logged media integrity errors')
+            if a.get('percent_used',0)>=100:flags.append('Rated endurance reached')
+            if a.get('avail_spare',101)<a.get('spare_thresh',0):flags.append('Spare capacity below controller threshold')
+        drives.append((title,lines,flags))
+    return drives
+def trend(points,now):
+    sf=cairo.ImageSurface(cairo.FORMAT_ARGB32,1152,284);c=cairo.Context(sf);c.scale(2,2)
+    for i in range(3):
+        y=10+i*53
+        rect(c,32,y,540,1,0,'#393C46')
+        txt(c,str(100-50*i),0,y+4,10,'#A7ADBA')
+    for i,label0 in enumerate(('10m ago','8m','6m','4m','2m','Now')):txt(c,label0,32+i*103,136,10,'#B0B4C1')
+    for idx,hue in [(1,'#C2C9FF'),(2,'#83DEBF'),(3,'#FFBE85')]:
+        prev=None
+        for row in points:
+            t,v=row[0],row[idx]
+            if v is None or now-t>600:prev=None;continue
+            x=571-539*(now-t)/600;y=116-min(100,max(0,v))*1.06
+            if prev and 0<=t-prev[0]<6:
+                color(c,hue);c.set_line_width(1.8);c.move_to(*prev[1:]);c.line_to(x,y);c.stroke()
+            prev=(t,x,y)
+        if prev:rect(c,prev[1]-2.5,prev[2]-2.5,5,5,2.5,hue)
+    return pb(sf,576,142)
+
+def physical(folder=Path('/sys/class/power_supply')):
+    def get(p):
+        try:return p.read_text().strip()
+        except OSError:return ''
+    for d in sorted(folder.glob('*')):
+        if get(d/'type')!='Battery' or get(d/'scope')=='Device' or get(d/'present')=='0':continue
+        def n(key):
+            try:return max(0,int(get(d/key)))
+            except ValueError:return 0
+        st={'Charging':1,'Discharging':2,'Empty':3,'Full':4,'Not charging':5}.get(get(d/'status'),0)
+        b={'State':st,'Percentage':n('capacity') if get(d/'capacity') else None,'NativePath':d.name}
+        for k,v in [('Energy','energy_now'),('EnergyFull','energy_full'),('EnergyFullDesign','energy_full_design'),('EnergyRate','power_now')]:
+            b[k]=n(v)/1e6
+        if not b['EnergyRate']:b['EnergyRate']=n('current_now')*n('voltage_now')/1e12
+        if not get(d/'energy_now'):b.pop('Energy')
+        if n('charge_full_design') and n('charge_full'):
+            b['Health']=100*n('charge_full')/n('charge_full_design')
+        if n('charge_now') and n('current_now'):
+            left=n('charge_now') if st==2 else n('charge_full')-n('charge_now')
+            if left>0:b['ChargeETA']=3600*left/n('current_now')
+        b.update(Serial=get(d/'serial_number'),Model=get(d/'model_name'),Vendor=get(d/'manufacturer'))
+        if n('cycle_count'):b['ChargeCycles']=n('cycle_count')
+        return b
+    return {}
+
+def power(history=True):
+    fallback=physical()
+    props={};points=[]
+    try:
+        bus=Gio.bus_get_sync(Gio.BusType.SYSTEM,None)
+        name='org.freedesktop.UPower';dev=name+'.Device'
+        def call(path,iface,method,params=None):
+            return bus.call_sync(name,path,iface,method,params,None,Gio.DBusCallFlags.NO_AUTO_START,1600,None).unpack()[0]
+        devices=call('/org/freedesktop/UPower',name,'EnumerateDevices')
+        for path in sorted(devices,key=lambda p:('battery_BAT' not in p,p)):
+            if '/battery_' not in path:continue
+            try:info=call(path,'org.freedesktop.DBus.Properties','GetAll',GLib.Variant('(s)',(dev,)))
+            except GLib.Error:continue
+            if info.get('Type')!=2 or not info.get('PowerSupply') or not info.get('IsPresent'):continue
+            if fallback and Path(info.get('NativePath','')).name!=fallback.get('NativePath'):fallback={}
+            props=info
+            if history and info.get('HasHistory'):
+                points=call(path,dev,'GetHistory',GLib.Variant('(suu)',('charge',21600,360)))
+            break
+    except GLib.Error:pass
+    return {**fallback,**props},points
+
+def eta(s):
+    if s<1 or s>604800 or not math.isfinite(s):return ''
+    minutes=max(1,round(s/60));h,m=divmod(minutes,60)
+    return (f'{h} h ' if h else '')+(f'{m} min' if m else '')
+def describe(p):
+    state=p.get('State',0)
+    pct=p.get('Percentage')
+    full=p.get('EnergyFull',0);design=p.get('EnergyFullDesign',0)
+    health=100*full/design if full>0 and design>0 else p.get('Health',0)
+    rate=p.get('EnergyRate',0)
+    label={1:'Charging',2:'Discharging',3:'Empty',4:'Fully charged',5:'Plugged in · charging paused',6:'Pending discharge'}.get(state,'Battery')
+    if not p:label='No laptop battery readings'
+    if pct is not None and 0<=pct<=100:label+=f'   {pct:.0f}%'
+    if state in (1,2):
+        seconds=p.get('TimeToFull' if state==1 else 'TimeToEmpty',0)
+        if seconds<=0 and rate>=.3 and full>0 and 'Energy' in p:
+            amount=full-p['Energy'] if state==1 else p['Energy']
+            if 0<amount<=full:seconds=3600*amount/rate
+        duration=eta(seconds) or eta(p.get('ChargeETA',0))
+        if duration:label+='   ·   ≈ '+duration.strip()+(' to full' if state==1 else ' left')
+        else:label+='   ·   No time estimate yet'
+    parts=[]
+    if 0<health<=130:parts.append(f'Health {health:.1f}%')
+    else:parts.append('Health unavailable')
+    if full>0:parts.append(f'{full:.1f} Wh'+(f' / {design:.1f} Wh design' if design>0 else ' full'))
+    if state in (1,2) and rate>0:parts.append(f'{rate:.1f} W')
+    if p.get('ChargeCycles',0)>0:parts.append(str(p['ChargeCycles'])+' cycles')
+    return label,'   ·   '.join(parts)
+def series(samples,now):
+    merged={}
+    for t,v,s in samples:
+        if now-21600<=t<=now and 0<=v<=100:merged[int(t)]=(float(v),s)
+    return [(t,*merged[t]) for t in sorted(merged)]
+def graph(points,now):
+    import cairo
+    sf=cairo.ImageSurface(cairo.FORMAT_ARGB32,1080,238)
+    c=cairo.Context(sf);c.scale(2,2)
+    def rgb(*args):c.set_source_rgb(*args)
+    def text(x,y,s):
+        c.move_to(x,y);c.show_text(s)
+    def line(x,y,x2,y2):
+        c.move_to(x,y);c.line_to(x2,y2);c.stroke()
+    c.set_font_size(10);c.set_line_width(.7)
+    for i in (0,50,100):
+        y=91-i*.78;rgb(.64,.66,.72);text(0,y+3,str(i)+'%')
+        rgb(.29,.3,.34);line(35,y,535,y)
+    for i in range(4):
+        rgb(.67,.68,.74);text(35+i*160,112,('6h ago','4h ago','2h ago','Now')[i])
+    last=None
+    for t,v,st in points:
+        if st==0:last=None;continue
+        x=535-500*(now-t)/21600;y=91-v*.78
+        rgb(*((.48,.87,.71) if st==1 else (.85,.86,.91)))
+        c.set_line_width(1.8)
+        if last and t-last[0]<=1200:line(last[1],last[2],x,y)
+        c.arc(x,y,1.35,0,math.tau);c.fill();last=(t,x,y)
+    if sum(s!=0 for t,v,s in points)<2:
+        rgb(.8,.82,.86);text(142,45,'Waiting for more battery history…')
+    stream=io.BytesIO();sf.write_to_png(stream)
+    return GdkPixbuf.Pixbuf.new_from_stream_at_scale(Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(stream.getvalue())),540,119,True,None)
+
+
+STYLE='window.hx {background:#101115;color:#F0F1F5;}\n.hx * {font-family:Inter,Cantarell,Sans;font-size:14px; text-shadow:none;}\n.hx label,.hx image {color:#ECEEF3;}\n.hx .side {background:#17181D;border-right:1px solid #2b2d35;padding:22px 13px 14px;}\n.hx .body {padding:22px 24px 15px;}\n.hx .word {font-size:16px;letter-spacing:2px;font-weight:800;}\n.hx .hero {font-size:28px;letter-spacing:-.7px;font-weight:700;}\n.hx .h2 {font-size:16px;font-weight:600;}\n.hx .muted {font-size:13px;color:#A3A6B1;}\n.hx .micro {font-size:11px;letter-spacing:1.2px;font-weight:700;color:#A5A9B6;}\n.hx .small {font-size:12px;color:#B6B9C4;}\n.hx .num {font-size:14px;color:#E4E5ED;font-weight:600;}\n.hx .green {color:#96DCC1;font-size:12px;}\n.hx .tag {font-size:11px;background:#303239;color:#DEE0E9;border-radius:7px;padding:3px 7px;}\n.hx button {background:#303139;box-shadow:none;border:1px solid transparent;border-radius:10px;padding:8px 12px;min-width:0;min-height:18px;}\n.hx button:hover {background:#41434c;}\n.hx button:active {background:#51535d;}\n.hx button:focus {border-color:#A8ABB6;}\n.hx button:disabled {opacity:.42;}\n.hx button label {font-weight:500;}\n.hx button.bright {background:#D3D5DC;color:#111217;}\n.hx button.bright label,.hx button.bright image {color:#111217;font-weight:600;}\n.hx button.bright:hover {background:#EEF0F5;}\n.hx button.flatx {background:transparent;}\n.hx button.flatx:hover {background:#2D2F37;}\n.hx button.nav {padding:9px 13px;background:transparent;border-radius:11px;}\n.hx button.nav label,.hx button.nav image {color:#B4B7C1;}\n.hx button.nav:hover {background:#26272E;}\n.hx button.nav.chosen {background:#373942;}\n.hx button.nav.chosen label,.hx button.nav.chosen image {color:#FFFFFF;font-weight:600;}\n.hx entry {background:#202128;color:#F6F7FC;border:1px solid #33353D;border-radius:11px;box-shadow:none;padding:8px 10px;min-height:17px;}\n.hx entry:focus {border-color:#A4A8B6;}\n.hx .block,.hx button.tile {background:#1D1E24;border:1px solid #2D2E36;border-radius:16px;padding:15px;}\n.hx button.tile:hover {background:#26282F;border-color:#454752;}\n.hx .inset {background:#1E1F26;border-radius:14px;border:1px solid #2E3038;}\n.hx .line {padding:11px 14px;}\n.hx .line + .line {border-top:1px solid #30313A;}\n.hx button.scene {background:transparent;padding:10px 11px;border-radius:10px;}\n.hx button.scene:hover {background:#2B2C35;}\n.hx button.scene.chosen {background:#373942;border-color:#50525D;}\n.hx button.tiny {padding:5px 9px;border-radius:8px;}\n.hx button.tiny label {font-size:12px;}\n.hx .glyph {padding:10px;background:#32343E;border-radius:12px;}\n.hx .bottom {border-top:1px solid #282A32;padding-top:11px;}\n.hx .highlight {background:#353843;border-radius:12px;}\n.hx separator {background:#30323A;min-height:1px;}\n.hx scale {padding:5px 2px;}\n.hx scale trough,.hx scale highlight {min-height:5px;border:none;border-radius:8px;background:#474953;}\n.hx scale highlight {background:#D3D5DC;}\n.hx scale slider {background:#F3F3F6;border:none;box-shadow:none;min-height:16px;min-width:16px;margin:-6px;}\n.hx switch {background:#41434E;border-radius:24px;border:none;min-width:42px;min-height:23px;box-shadow:none;padding:2px;}\n.hx switch:checked {background:#D3D5DC;}\n.hx switch slider {background:#E3E4E9;border-radius:18px;min-width:19px;min-height:19px;border:none;box-shadow:none;}\n.hx switch:checked slider {background:#17181D;}\n.hx button.remove label {color:#FFA7B5;}\n.hx .warning {color:#FFD68A;font-size:13px;}\n.hx scrolledwindow,.hx viewport {border:0;background:transparent;}\n'
+PAGES={'Overview':('view-grid-symbolic','Preview your desktop and jump to a setting.'),
+'Desktop':('video-display-symbolic','Clock, widgets and the Selene wallpaper.'),
+'Taskbar':('view-more-horizontal-symbolic','Adjust the floating islands and window previews.'),
+'Quick Settings':('preferences-system-symbolic','Style the panel, switches and sliders.'),
+'Motion':('media-playback-start-symbolic','Window transitions, popovers and glass effects.'),
+'Orbit':('audio-volume-high-symbolic','Choose what appears in your island. Preview events here.'),
+'Devices':('phone-symbolic','Synapse and Study Shield on this laptop.'),
+'PULSE':('battery-good-symbolic','Live hardware readings and battery history.'),
+'Profiles':('avatar-default-symbolic','Save, compare and switch desktop setups.')}
+try:
+    gi.require_foreign('cairo')
+    gi_cairo=True
+except ImportError:gi_cairo=False
+def color(ctx,h,a=1):
+    ctx.set_source_rgba(*[int(h[i:i+2],16)/255 for i in (1,3,5)],a)
+def rect(c,x,y,w,h,r,hexcode,alpha=1):
+    r=min(w/2,h/2,r)
+    c.new_path()
+    for i,(u,v) in enumerate([(x+w-r,y+r),(x+w-r,y+h-r),(x+r,y+h-r),(x+r,y+r)]):c.arc(u,v,r,(i-1)*math.pi/2,i*math.pi/2)
+    c.close_path()
+    if hexcode:color(c,hexcode,alpha);c.fill()
+def txt(c,s,x,y,size,ink='#F5F6F8',bold=False,center=False):
+    c.select_font_face('Sans',0,1 if bold else 0);c.set_font_size(size);color(c,ink)
+    c.move_to(x-(c.text_extents(s).x_advance/2 if center else 0),y);c.show_text(s)
+def pb(surface,width,height):
+    out=io.BytesIO();surface.write_to_png(out)
+    return GdkPixbuf.Pixbuf.new_from_stream_at_scale(Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(out.getvalue())),width,height,True,None)
+def to_surface(pix):
+    return cairo.ImageSurface.create_from_png(io.BytesIO(pix.save_to_bufferv('png',['compression'],['1'])[1]))
+def logo():
+    sf=cairo.ImageSurface(cairo.FORMAT_ARGB32,76,76);c=cairo.Context(sf)
+    c.translate(38,38);c.set_line_width(5);c.set_line_join(1)
+    for n in range(3):
+        c.rotate(math.tau/3);color(c,['#FAFAFA','#D0D2DB','#9095A5'][n])
+        c.move_to(-28,-16);c.line_to(0,-32);c.line_to(28,-16);c.line_to(0,0);c.close_path();c.stroke()
+    return pb(sf,36,36)
+def chip(col,size=22):
+    sf=cairo.ImageSurface(cairo.FORMAT_ARGB32,size*2,size*2);c=cairo.Context(sf)
+    rect(c,0,0,size*2,size*2,size,'#676975')
+    rect(c,2,2,size*2-4,size*2-4,size-2,col)
+    return Gtk.Image.new_from_pixbuf(pb(sf,size,size))
+def contrast(h):
+    def f(x):return x/12.92 if x<.04045 else ((x+.055)/1.055)**2.4
+    v=sum(k*f(int(h[i:i+2],16)/255) for k,i in zip((.2126,.7152,.0722),(1,3,5)))
+    return '#08090C' if v>.18 else '#FFFFFF'
+class Art:
+    def __init__(self,update):
+        self.wall=None;self.selene=None;self.icons=[];self.update=update;self.seq=0
+        self.bg=Gio.Settings.new('org.gnome.desktop.background')
+        self.ui=Gio.Settings.new('org.gnome.desktop.interface')
+        self.links=[(o,o.connect(s,self.load)) for o,s in [(self.bg,'changed::picture-uri'),(self.bg,'changed::picture-uri-dark'),(self.ui,'changed::color-scheme')]]
+        self.load()
+        theme=Gtk.IconTheme.get_default()
+        shell=Gio.Settings.new('org.gnome.shell')
+        fav=shell.get_strv('favorite-apps') if shell.props.settings_schema.has_key('favorite-apps') else []
+        for k in list(fav)+['utilities-terminal','web-browser','preferences-system','system-file-manager','accessories-calculator','multimedia-volume-control','utilities-terminal-symbolic','web-browser-symbolic','preferences-system-symbolic','folder-symbolic','accessories-calculator-symbolic','camera-photo-symbolic','audio-volume-high-symbolic']:
+            try:
+                app=Gio.DesktopAppInfo.new(k) if k.endswith('.desktop') else None
+                lookup=theme.lookup_by_gicon(app.get_icon(),48,0) if app else theme.lookup_icon(k,48,0)
+                if lookup:
+                    pic=lookup.load_symbolic(Gdk.RGBA(.9,.91,.96,1),None,None,None)[0] if lookup.is_symbolic() else lookup.load_icon()
+                    self.icons.append(to_surface(pic))
+            except Exception:pass
+            if len(self.icons)>=6:break
+    def close(self):
+        self.seq+=1
+        for o,i in self.links:o.disconnect(i)
+    def load(self,*_):
+        dark=self.ui.get_string('color-scheme')=='prefer-dark'
+        uri=self.bg.get_string('picture-uri-dark' if dark else 'picture-uri')
+        path=Gio.File.new_for_uri(uri).get_path() if uri.startswith('file:///') else None
+        self.seq+=1;seq=self.seq
+        def readpix(f):
+            try:
+                f=Path(f)
+                if f.is_file() and f.stat().st_size<50000000 and f.suffix.lower() in ('.jpg','.jpeg','.png','.webp','.bmp'):
+                    return to_surface(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(f),1120,680,True))
+            except Exception:pass
+        def done(bg,moon):
+            if seq==self.seq:self.wall=bg;self.selene=moon;self.update()
+            return False
+        def job():
+            moon=sorted((Path(GLib.get_user_state_dir())/'hexane-lunar/selene-v1').glob('luna-*.jpg'))
+            bg=readpix(path) if path else None
+            asset=bg if path and '/selene-v1/' in path else readpix(moon[-1]) if moon else None
+            GLib.idle_add(done,bg,asset)
+        threading.Thread(target=job,daemon=True).start()
+    def render(self,v,width,mode,phase=1):
+        h=round(width*9/16);scale=1.5 if width<490 else 1.25
+        sf=cairo.ImageSurface(cairo.FORMAT_ARGB32,round(width*scale),round(h*scale))
+        c=cairo.Context(sf);c.scale(sf.get_width()/800,sf.get_height()/450)
+        rect(c,0,0,800,450,19,None);c.clip()
+        wall=self.selene if v['moon'] and self.selene else self.wall
+        if wall:
+            c.save();k=max(800/wall.get_width(),450/wall.get_height());c.translate((800-k*wall.get_width())/2,(450-k*wall.get_height())/2)
+            c.scale(k,k);c.set_source_surface(wall);c.paint();c.restore()
+        else:
+            g=cairo.LinearGradient(0,0,660,430);g.add_color_stop_rgb(0,.24,.26,.31);g.add_color_stop_rgb(1,.045,.05,.08);c.set_source(g);c.paint()
+            for i in range(98):rect(c,(i*97)%800,(i*i*59)%445,2,2,1,'#FFFFFF',.28)
+        now=datetime.datetime.now()
+        clock=now.strftime('%I:%M %p' if v['twelve'] else '%H:%M')
+        q=v['custom'];base=v['background'] if q else '#1B1D23';accent=v['accentHex'] if q else '#D3D5DC'
+        if mode!='Window' or not v['fade'] or phase<1:
+            c.push_group()
+            size=v['size']*.57;y=450*v['top']/200+11
+            date=now.strftime('%A  ·  %d %B').upper()
+            for dy,ink in [(2,'#23242A'),(0,'#FFFFFF')]:
+                txt(c,date,400,y+dy,10,ink,True,True)
+                txt(c,clock,400,y+size+1+dy,size,ink,False,True)
+            if v['weather']:
+                try:
+                    weather=load(Path(GLib.get_user_cache_dir())/'hexane-lunar/gurugram.json')
+                    need(time.time()-weather['weather']['saved']<21600 and time.time()-weather['air']['saved']<21600,'expired')
+                    s='Gurugram   ·   %d°C    |    AQI %d'%(round(weather['weather']['temp']),round(weather['air']['aqi']))
+                except Exception:s='Gurugram    ·    Weather & AQI'
+                rect(c,304,y+size+16,192,26,13,'#101119',.86);txt(c,s,400,y+size+33,10,'#EEEEF3',False,True)
+            c.pop_group_to_source();c.paint_with_alpha(1-phase if mode=='Window' and v['fade'] else 1)
+        if mode=='Window':
+            c.save();zoom=(1-(1-phase)**3+.8*phase*(1-phase)**2) if v['spring'] else phase
+            c.translate(400,400);c.scale(max(.02,zoom),max(.02,zoom));c.translate(-400,-400)
+            rect(c,100,52,600,338,14,'#15161B',.988);rect(c,118,68,106,304,9,'#212229')
+            txt(c,'HEXANE',134,96,14,bold=True);txt(c,'Desktop',254,114,26,bold=True)
+            for i in range(5):
+                rect(c,130,123+37*i,81,23,6,'#393B44' if i==0 else '#282A30')
+                rect(c,139,133+37*i,44+i*4,4,2,'#90929B')
+                rect(c,250,146+44*i,422,36,9,'#25262D')
+                rect(c,265,162+44*i,98+19*i,5,2,'#969AA3')
+                rect(c,612,155+44*i,41,18,9,accent)
+                rect(c,637,157+44*i,14,14,7,contrast(accent))
+            c.restore()
+        bar=v['panel'];z=v['height']*.59 if bar else 30
+        f=1 if not bar else 1-(1-phase)**3 if mode=='Window' else 0
+        mid=450-z/2-6+f
+        a=(v['joined']*f+v['opacity']*(1-f))/100
+        if f>=1:rect(c,0,450-z-10,800,z+10,0,'#0C0D13',a)
+        else:
+            for l,r,x,y in [(5,70,0,178),(287,513,178,582),(651,795,582,800)]:
+                rect(c,l+(x-l)*f,mid-z/2-5*f,(r-l)*(1-f)+(y-x)*f,z+10*f,z/2*(1-f),'#0C0D13',a)
+        for i in range(9):rect(c,14+i%3*6,mid-7+i//3*6,3,3,1.5,'#FFFFFF')
+        rect(c,42,mid-2,17,4,2,'#F4F5FA')
+        for i,ic in enumerate(self.icons):
+            dim=20*(v['zoom']/100 if i==2 and mode=='Window' else 1)
+            c.save();c.translate(400+(i-(len(self.icons)-1)*.5)*35-dim/2,mid-dim/2);c.scale(dim/ic.get_width(),dim/ic.get_height());c.set_source_surface(ic);c.paint();c.restore()
+        for i in range(3):rect(c,667+5*i,mid+5-(i+1)*3,3,3+i*3,1,'#F8F8FA')
+        rect(c,693,mid-4,15,8,2,'#F8F8FA');txt(c,clock,750,mid+4,12,'#FFFFFF',True,True)
+        if mode=='Controls':
+            c.save();c.translate(790,400);c.scale(max(.01,phase),max(.01,phase));c.translate(-790,-400)
+            rect(c,516,70,274,330,20,base,v['alpha']/100 if q else .94)
+            front=contrast(base);active=contrast(accent)
+            txt(c,'Quick Settings',534,100,15,front,True)
+            for i in range(2):
+                rect(c,534,119+i*23,237,6,3,front,.20);rect(c,534,119+i*23,150+i*44,6,3,accent)
+            for i,title in enumerate(['Wi-Fi','Bluetooth','Power Mode','Dark Style','Airplane','Synapse','Study Shield']):
+                x=533+i%2*124;y=166+i//2*43;on=i in (0,1,3)
+                rect(c,x,y,115 if i<6 else 239,36,10,accent if on else front,1 if on else .12)
+                txt(c,title,x+10,y+23,12,active if on else front,True)
+            if v['pulse']:
+                rect(c,533,339,239,42,9,front,.07);txt(c,'PULSE',543,365,12,front,True)
+                for i in range(3):
+                    rect(c,606+i*55,358,44,4,2,front,.19);rect(c,606+i*55,358,12+i*9,4,2,accent)
+            c.restore()
+        # Convert the preview without PNG compression on the animation path.
+        if hasattr(Gdk,'pixbuf_get_from_surface') and gi_cairo:
+            return Gdk.pixbuf_get_from_surface(sf,0,0,sf.get_width(),sf.get_height()).scale_simple(width,h,GdkPixbuf.InterpType.BILINEAR)
+        return pb(sf,width,h)
+
+def cls(w,n,on=True):
+    if n:
+        for name in n.split():
+            ctx=w.get_style_context()
+            if on:ctx.add_class(name)
+            else:ctx.remove_class(name)
+    return w
+def box(vertical=False,gap=8,kind=''):
+    return cls(Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL,spacing=gap),kind)
+def add(b,w,grow=False):
+    b.pack_start(w,grow,grow,0);return w
+def label(t,k='',wrap=False):
+    w=cls(Gtk.Label(label=t,xalign=0),k)
+    if wrap:w.set_line_wrap(True);w.set_max_width_chars(25);w.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+    return w
+def icon(n,size=18):
+    w=Gtk.Image.new_from_icon_name(n,Gtk.IconSize.BUTTON);w.set_pixel_size(size);return w
+def btn(t,fn,k='',symbol=None):
+    w=cls(Gtk.Button(),k);w.set_valign(Gtk.Align.CENTER)
+    b=box(False,8);w.add(b)
+    if symbol:add(b,icon(symbol,16))
+    if t:add(b,label(t),True)
+    w.connect('clicked',lambda *_:fn());return w
+def named(w,t):
+    w.get_accessible().set_name(t);w.set_tooltip_text(t);return w
+def display(w,show):
+    w.set_no_show_all(not show)
+    if show:w.show_all()
+    else:w.hide()
+def wipe(b):
+    for x in b.get_children():x.destroy()
+def scroll(b):
+    s=Gtk.ScrolledWindow();s.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC);s.add(b)
+    b.set_margin_end(5);b.set_margin_bottom(5);return s
+def heading(b,t,space=8):
+    l=add(b,label(t.upper(),'micro'));l.set_margin_top(space);l.set_margin_start(3)
+    return l
+def line(group):
+    return add(group,box(False,11,'line'))
+def field_label(b,title,hint=''):
+    v=add(b,box(True,3),True)
+    add(v,label(title,'',True))
+    if hint:add(v,label(hint,'muted',True))
+    return v
+class Window(Gtk.ApplicationWindow):
+    def __init__(self,app):
+        model=Model()
+        super().__init__(application=app,title='HEXANE Settings')
+        self.set_icon_name('preferences-system-symbolic');self.set_position(Gtk.WindowPosition.CENTER)
+        area=Gdk.Display.get_default().get_primary_monitor() or Gdk.Display.get_default().get_monitor(0)
+        r=area.get_workarea()
+        self.set_default_size(min(1120,r.width-40),min(726,r.height-70));self.set_size_request(820,540)
+        cls(self,'hx')
+        css=Gtk.CssProvider();css.load_from_data(STYLE.encode())
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.provider=css
+        self.m=model;self.alive=True;self.page=None;self.jobs={};self.busy=set();self.tickers=[]
+        self.view='Desktop';self.phase=1;self.preview=None;self.markers={};self.locked=False;self.rows={}
+        self.samples=[];self.last=None;self.history=[];self.recent=[];self.queried=0;self.batAt=0
+        self.art=Art(self.redraw)
+        main=box(False,0);self.add(main)
+        side=add(main,box(True,5,'side'));side.set_size_request(209,-1)
+        brand=add(side,box(False,10));brand.set_margin_start(8);brand.set_margin_bottom(14)
+        add(brand,Gtk.Image.new_from_pixbuf(logo()))
+        cap=add(brand,box(True,1));add(cap,label('HEXANE','word'));add(cap,label('Settings  3.0','small'))
+        self.search=add(side,Gtk.SearchEntry());self.search.set_placeholder_text('Search    Ctrl + K');self.search.set_width_chars(13)
+        self.search.set_tooltip_text('Search settings  ·  Ctrl + K')
+        self.search.get_accessible().set_name('Search settings')
+        self.search.connect('search-changed',self.query);self.search.connect('activate',self.first_result)
+        self.search.connect('stop-search',lambda *_:self.clear_search())
+        rail=box(True,5);add(side,scroll(rail),True)
+        self.nav={}
+        for n,(ico,desc) in PAGES.items():
+            if n in ['Overview','Orbit','Profiles']:heading(rail,{'Overview':'Personalise','Orbit':'Applications','Profiles':'Manage'}[n],13)
+            self.nav[n]=add(rail,btn(n,lambda dest=n:self.go(dest),'nav',ico))
+        self.reload_button=add(side,btn('Reload settings',self.reload,'flatx','view-refresh-symbolic'))
+        body=add(main,box(True,14,'body'),True)
+        header=add(body,box(False,14))
+        col=add(header,box(True,4),True)
+        self.title_label=add(col,label('','hero'));self.desc=add(col,label('','muted',True))
+        self.badge=add(header,btn('Current',lambda:self.go('Profiles'),'','avatar-default-symbolic'))
+        self.badge_text=self.badge.get_child().get_children()[-1];self.badge_text.set_ellipsize(Pango.EllipsizeMode.END);self.badge_text.set_max_width_chars(15)
+        self.area=add(body,box(True,0),True)
+        foot=add(body,box(False,8,'bottom'));self.status=add(foot,label('','muted',True),True)
+        self.review=add(foot,btn('Review edits',self.review_edits,'flatx'))
+        self.reset=add(foot,btn('Reset page',self.reset_page,'flatx'))
+        self.discard=add(foot,btn('Discard',self.revert))
+        self.apply_button=add(foot,btn('Apply',self.apply,'bright'))
+        self.connect('delete-event',self.close_check);self.connect('destroy',self.dispose);self.connect('key-press-event',self.key)
+        self.tickers.append(GLib.timeout_add_seconds(2,self.tick))
+        self.tickers.append(GLib.timeout_add_seconds(30,self.minute))
+        self.go('Overview');self.nav['Overview'].grab_focus();self.set_focus_visible(False)
+    def later(self,key,ms,fn):
+        self.stop(key)
+        def fire():
+            self.jobs.pop(key,None)
+            if self.alive:fn()
+            return False
+        self.jobs[key]=GLib.timeout_add(ms,fire)
+    def stop(self,key):
+        i=self.jobs.pop(key,None)
+        if i:GLib.source_remove(i)
+    def dispose(self,*_):
+        self.alive=False;self.art.close()
+        for i in list(self.jobs.values())+self.tickers:GLib.source_remove(i)
+        self.jobs.clear()
+        Gtk.StyleContext.remove_provider_for_screen(Gdk.Screen.get_default(),self.provider)
+    def key(self,_,e):
+        if e.state&Gdk.ModifierType.CONTROL_MASK:
+            if e.keyval in (Gdk.KEY_k,Gdk.KEY_f):self.search.grab_focus();self.search.select_region(0,-1);return True
+            if e.keyval==Gdk.KEY_s:self.apply();return True
+        if e.keyval==Gdk.KEY_Escape and self.search.get_text():self.clear_search();return True
+        return False
+    def close_check(self,*_):
+        return bool(self.m.pending()) and not self.confirm('Discard pending changes?','Instantly saved settings will stay in effect.','Discard')
+    def tell(self,msg,warn=False):
+        self.status.set_text(str(msg));cls(self.status,'warning',warn)
+    def confirm(self,title,text,action='Continue'):
+        dlg=Gtk.MessageDialog(transient_for=self,modal=True,text=title,buttons=Gtk.ButtonsType.NONE)
+        dlg.format_secondary_text(text);dlg.add_button('Cancel',0);dlg.add_button(action,1);dlg.set_default_response(0)
+        result=dlg.run();dlg.destroy();return result==1
+    def error(self,e):
+        dlg=Gtk.MessageDialog(transient_for=self,modal=True,text='Could not complete that change',buttons=Gtk.ButtonsType.CLOSE)
+        dlg.format_secondary_text(str(e)[:380]);dlg.run();dlg.destroy()
+    def safe(self,fn):
+        try:return fn()
+        except Exception as e:self.error(e);return None
+    def reload(self):
+        if not self.close_check():
+            def do():
+                self.m=Model();self.art.load();self.go(self.page if self.page in PAGES else 'Overview');self.tell('Reloaded from this laptop.')
+            self.safe(do)
+    def footer(self):
+        pending=self.m.pending()
+        display(self.review,bool(pending))
+        self.apply_button.set_sensitive(bool(pending))
+        self.apply_button.get_child().get_children()[0].set_text(f'Apply ({len(pending)})' if pending else 'Apply')
+        self.discard.set_sensitive(bool(pending))
+        display(self.reset,self.page in ('Taskbar','Desktop','Quick Settings','Motion','Orbit','Devices'))
+        self.tell('Unsaved changes' if pending else 'Up to date')
+        for k,parent in [('height','panel'),('opacity','panel'),('speed','panel'),('joined','panel'),('window-preview-size','show-window-previews'),('distance','depth'),('unplugged','depth'),('artTint','media'),('liveBars','media'),('starTime','showStars')]:
+            if k in self.rows:
+                self.rows[k].set_sensitive(self.m.draft.get(parent,True))
+                self.rows[k].set_tooltip_text(None if self.m.draft.get(parent,True) else 'Enable '+SPEC[parent][2]+' to use this setting')
+        if 'flowTime' in self.rows:self.rows['flowTime'].set_sensitive(self.m.draft.get('flowDate',True) or self.m.draft.get('flowQuick',True))
+        matches=[n for n,v in self.m.profiles.items() if v==self.m.now]
+        self.badge_text.set_text(self.m.recent if self.m.recent in matches else matches[0] if len(matches)==1 else 'Profiles' if matches else 'Custom')
+        for name,b in self.nav.items():
+            b.set_tooltip_text('Pending changes' if any(SPEC[k][0]==name for k in pending) else None)
+    def go(self,name,target=None):
+        if name!='Search' and self.search.get_text():self.search.set_text('')
+        if name in self.nav and self.get_focus() in self.nav.values():self.nav[name].grab_focus()
+        for k in ('animate','paint','focus','jump'):self.stop(k)
+        self.page=name;self.preview=None;self.rows={};self.controls={};self.markers={};self.phase=1;self.steps={}
+        self.view={'Quick Settings':'Controls','Motion':'Window'}.get(name,'Desktop')
+        self.title_label.set_text(name)
+        self.desc.set_text(PAGES.get(name,('','Jump to a control or page.'))[1])
+        for n,b in self.nav.items():cls(b,'chosen',n==name)
+        wipe(self.area)
+        layout=add(self.area,box(False,18),True)
+        self.list=box(True,9);self.sc=add(layout,scroll(self.list),True)
+        if name=='Overview':self.overview()
+        elif name=='Profiles':self.profiles()
+        elif name=='Search':self.results()
+        elif name=='PULSE':self.pulse()
+        else:
+            if name in ('Desktop','Taskbar','Quick Settings','Motion'):
+                self.preview_column(layout)
+            if name=='Devices':self.devices()
+            if name=='Orbit':self.orbit4()
+            self.fields(name)
+        self.footer();self.area.show_all()
+        if self.preview:self.redraw()
+        if target in self.rows:self.later('jump',70,lambda:self.focus_row(target))
+    def focus_row(self,k):
+        r=self.rows.get(k)
+        if not r:return
+        y=r.translate_coordinates(self.list,0,0)
+        if y:self.sc.get_vadjustment().set_value(max(0,y[1]-35))
+        cls(r,'highlight');self.later('focus',1900,lambda:cls(r,'highlight',False))
+    def query(self,*_):
+        if self.search.get_text():self.go('Search')
+        elif self.page=='Search':self.go('Overview')
+    def clear_search(self):
+        self.search.set_text('');self.go('Overview')
+    def first_result(self,*_):
+        if self.search.get_text():
+            self.query()
+            if self.results_found:self.go(*self.results_found[0])
+    def results(self):
+        q=self.search.get_text().casefold().split();self.results_found=[]
+        synonyms={'PULSE':'battery health power cycles charging discharge cpu ram temperature storage smart nvme ssd thermal sensors disk hardware fan system stats nerds shutdown reboot uptime','Devices':'phone device study shield sync','Profiles':'import export config backup restore family personal','Quick Settings':'color theme colours wifi tiles palette','Orbit':'dynamic island charging alert music timer dashboard pin seek eta battery'}
+        synonyms['Profiles']+=' '+' '.join(self.m.profiles)
+        for name in PAGES:
+            if all(x in (name+' '+synonyms.get(name,'')).casefold() for x in q):self.results_found.append((name,None))
+        for k in self.m.keys:
+            p,g,t,_,_,h,_=SPEC[k]
+            if all(x in ' '.join([p,g,t,h,k]).casefold().replace('colour','color') for x in [a.replace('colour','color') for a in q]):self.results_found.append((p,k))
+        if not self.results_found:add(self.list,label('No match. Try “battery”, “glass” or “clock”.','muted'))
+        for p,k in self.results_found:
+            text=p if not k else p+'   /   '+SPEC[k][2]
+            add(self.list,btn(text,lambda n=p,key=k:self.go(n,key),'nav',PAGES[p][0]))
+    def overview(self):
+        split=add(self.list,box(False,15))
+        left=add(split,box(True,7),True)
+        self.canvas(left,680)
+        right=add(split,box(True,7,'block'));right.set_size_request(218,-1)
+        add(right,label('PREVIEW','micro'))
+        self.modes(right)
+        add(right,box(),True)
+        add(right,btn('Edit desktop',lambda:self.go('Desktop'),'bright','preferences-desktop-wallpaper-symbolic'))
+        heading(self.list,'Quick access',12)
+        tiles=add(self.list,box(False,12));tiles.set_homogeneous(True)
+        for n,desc in [('Quick Settings','Colour and glass'),('Motion','Timing and effects'),('PULSE','Battery and CPU')]:
+            tile=btn('',lambda page=n:self.go(page),'tile')
+            b=add(tile.get_child(),box(True,6),True)
+            head=add(b,box());add(head,icon(PAGES[n][0],21));add(head,box(),True);add(head,icon('go-next-symbolic',14))
+            add(b,label(n,'h2'));add(b,label(desc,'muted'))
+            add(tiles,tile,True)
+        if self.m.missing:add(self.list,label('Unavailable modules  ·  '+', '.join(self.m.missing),'warning',True))
+        add(self.list,label('Preview uses your wallpaper and clock. Panel states are illustrative.','small',True)).set_margin_top(5)
+    def preview_column(self,layout):
+        side=box(True,7);pane=add(layout,scroll(side));pane.set_size_request(319,-1)
+        heading(side,'Preview',6)
+        self.canvas(side,314)
+        self.modes(side)
+        if self.page=='Quick Settings' and 'custom' in self.m.now:
+            heading(side,'Colour presets    /    Live')
+            grid=Gtk.Grid(row_spacing=6,column_spacing=6,column_homogeneous=True)
+            for i,(n,(bg,a,level)) in enumerate(PRESETS.items()):
+                b=btn(n,lambda x=(bg,a,level):self.palette(x),'tiny')
+                add(b.get_child(),chip(a,15));grid.attach(b,i%2,i//2,1,1)
+            add(side,grid)
+        elif self.page=='Desktop' and 'depth' in self.m.keys:
+            uri=self.art.bg.get_string('picture-uri-dark' if self.art.ui.get_string('color-scheme')=='prefer-dark' else 'picture-uri')
+            heading(side,'Parallax')
+            hint='Use a Selene wallpaper for depth effects.' if '/selene-v1/' not in uri else 'Choose Zoom in wallpaper settings.' if self.art.bg.get_string('picture-options')!='zoom' else 'Selene wallpaper detected. Move the pointer on a clear desktop to see depth.'
+            add(side,label(hint,'small',True))
+        elif self.page=='Motion':
+            heading(side,'Session')
+            self.fx=add(side,label('Checking extensions…','small',True))
+            def session():
+                bus=Gio.bus_get_sync(Gio.BusType.SESSION,None)
+                out=bus.call_sync('org.gnome.Shell','/org/gnome/Shell','org.gnome.Shell.Extensions','ListExtensions',None,None,Gio.DBusCallFlags.NO_AUTO_START,1600,None).unpack()[0]
+                states={1:'active',2:'off',3:'error',4:'incompatible',5:'pending',6:'starting',7:'stopping'}
+                return '   ·   '.join(name+' '+states.get(out.get(key+'@hexane.local',{}).get('state'),'not loaded') for name,key in [('Lunar','lunar'),('Flow','lunar-popup-flow'),('Stars','lunar-perseids'),('Motion','lunar-motion')])
+            self.async_task('session',session,lambda v:self.fx.set_text(v or 'Session status unavailable') if self.page=='Motion' else None)
+            if Path('/usr/bin/notify-send').exists():
+                add(side,btn('Test notification',lambda:self.safe(lambda:subprocess.Popen(['/usr/bin/notify-send','-a','HEXANE','Lunar','Notification preview'])),'','mail-message-new-symbolic'))
+        add(side,label('Live edits save instantly. Others need Apply.','muted',True))
+    def canvas(self,parent,limit):
+        self.preview=add(parent,Gtk.Image())
+        self.limit=limit
+        self.preview.set_size_request(235,130)
+        self.preview.connect('size-allocate',self.size_preview)
+        self.rwidth=0
+    def size_preview(self,a,allocation):
+        if a==self.preview and allocation.width>220 and self.rwidth!=min(self.limit,allocation.width):
+            self.redraw()
+    def modes(self,parent):
+        for n,ico,t in [('Desktop','video-display-symbolic','Desktop'),('Window','window-maximize-symbolic','Window open'),('Controls','preferences-system-symbolic','Quick Settings')]:
+            b=btn(t,lambda mode=n:self.play(mode),'scene',ico);self.steps[n]=add(parent,b)
+            cls(b,'chosen',n==self.view)
+    def play(self,mode):
+        self.stop('animate');self.view=mode
+        for n,b in self.steps.items():cls(b,'chosen',n==mode)
+        v={**DEFAULT,**self.m.draft}
+        length=v['flowTime'] if mode=='Controls' else v['duration'] if self.page=='Motion' else v['speed']
+        start=time.monotonic()
+        def step():
+            self.phase=min(1,(time.monotonic()-start)*1000/length)
+            self.paint()
+            if self.phase<1:self.later('animate',27,step)
+        if mode!='Desktop' and (mode!='Controls' or v['flowQuick']) and self.art.ui.get_boolean('enable-animations'):step()
+        else:self.phase=1;self.paint()
+    def redraw(self):
+        if self.alive and self.preview:self.later('paint',28,self.paint)
+    def paint(self):
+        if not self.preview:return
+        w=self.preview.get_allocated_width()
+        if w<200:return
+        self.rwidth=min(self.limit,w)
+        try:self.preview.set_from_pixbuf(self.art.render({**DEFAULT,**self.m.draft},self.rwidth,self.view,self.phase))
+        except Exception as e:self.tell('Preview unavailable · '+str(e)[:64],True)
+    def minute(self):
+        self.redraw();return True
+    def fields(self,name):
+        last=None
+        for k in self.m.keys:
+            pg,group,title,default,lim,hint,src=SPEC[k]
+            if pg!=name:continue
+            key=(group,instant(k))
+            if last!=key:
+                heading(self.list,group+('    /    Live' if instant(k) else '    /    Apply'),5 if last is None else 13)
+                last=key;block=add(self.list,box(True,0,'inset'))
+            row=line(block);self.rows[k]=row
+            v=self.m.draft[k]
+            if lim:
+                col=add(row,box(True,4),True)
+                top=add(col,box());add(top,label(title),True)
+                num=add(top,label(fmt(k,v),'num'));self.markers[k]=num
+                w=add(col,Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,lim[0],lim[1],1))
+                w.set_value(v);w.set_draw_value(False);w.set_round_digits(0)
+                w.connect('value-changed',lambda obj,a=k:self.edit(a,round(obj.get_value())))
+            elif type(v)==bool:
+                field_label(row,title,hint)
+                if src=='orbit' and k not in ('filter','announce','frost','spaces','reveal'):
+                    b=add(row,btn('Test',lambda a=k:self.orbit(a),'tiny'))
+                    b.set_sensitive(v);self.markers[k]=b
+                w=add(row,Gtk.Switch());w.set_valign(Gtk.Align.CENTER);w.set_active(v)
+                w.connect('notify::active',lambda obj,_,a=k:self.edit(a,obj.get_active()))
+            else:
+                field_label(row,title)
+                self.markers[k]=add(row,label(v,'num'))
+                color0=Gdk.RGBA();color0.parse(v)
+                w=add(row,Gtk.ColorButton.new_with_rgba(color0));w.set_use_alpha(False);w.set_title(title)
+                w.connect('color-set',lambda obj,a=k:self.pick(a,obj.get_rgba()))
+            named(w,title);self.controls[k]=w
+            if src!='cfg':w.set_sensitive(self.m.gs[src].is_writable('palette' if src=='colours' else k))
+        if last is None:add(self.list,label('This module is unavailable on your current installation.','muted',True))
+    def pick(self,k,c):
+        self.edit(k,'#%02X%02X%02X'%tuple(round(x*255) for x in (c.red,c.green,c.blue)))
+    def edit(self,k,v):
+        if self.locked:return
+        try:
+            valid(k,v)
+            if instant(k):
+                vals={k:v}
+                if k in COL and k!='custom' and not self.m.now['custom']:vals['custom']=True
+                self.m.commit(vals)
+                if len(vals)>1 and 'custom' in self.controls:
+                    self.locked=True
+                    try:self.controls['custom'].set_active(True)
+                    finally:self.locked=False
+            else:self.m.draft[k]=v
+            if k in self.markers:
+                widget=self.markers[k]
+                if isinstance(widget,Gtk.Label):widget.set_text(fmt(k,v))
+                else:widget.set_sensitive(v)
+            self.redraw();self.footer()
+            if instant(k) and not self.m.pending():self.tell('Saved instantly')
+            if k in ('height','opacity','panel') and self.view!='Desktop':self.play('Desktop')
+            if k in ('zoom','joined') and self.view!='Window':self.play('Window')
+            if k in COL and self.view!='Controls':self.play('Controls')
+        except Exception as e:
+            self.go(self.page);self.error(e)
+    def palette(self,values):
+        def change():
+            self.m.commit(dict(zip(COL,(True,*values))));self.go('Quick Settings');self.tell('Palette saved')
+        self.safe(change)
+    def orbit4(self):
+        gs=self.m.gs.get('orbit')
+        if not gs or not gs.props.settings_schema.has_key('dashboard'):return
+        heading(self.list,'Orbit 4.0    /    Live',5)
+        block=add(self.list,box(True,0,'inset'))
+        self.orbit_extra={}
+        for k,title,desc in [
+            ('dashboard','Orbit dashboard','Super + Shift + O for devices and a timer. Turning this off cancels the timer.'),
+            ('seekbar','Click to seek','Open media with Super + Shift + M. The up arrow pins a compact player.'),
+            ('eta','Battery time estimates','Show remaining time on power alerts when available.')]:
+            r=line(block);field_label(r,title,desc)
+            if k=='dashboard':
+                b=add(r,btn('Open',lambda:self.orbit('dashboard'),'tiny'))
+                gs.bind(k,b,'sensitive',Gio.SettingsBindFlags.GET)
+            w=add(r,Gtk.Switch());w.set_valign(Gtk.Align.CENTER);named(w,title)
+            gs.bind(k,w,'active',Gio.SettingsBindFlags.DEFAULT);self.orbit_extra[k]=w
+        add(self.list,label('These three switches are shared by all profiles. The timer ends at sign-out.','small',True))
+    def orbit(self,k):
+        if self.m.gs['orbit'].set_string('preview',k+':'+uuid.uuid4().hex):
+            self.tell('Dashboard requested' if k=='dashboard' else 'Preview requested · '+SPEC[k][2])
+        else:self.tell('Could not send preview',True)
+    def commit(self,values,undo=False):
+        token=self.m.commit(values,undo)
+        self.go(self.page if self.page in PAGES else 'Overview')
+        self.tell('Saved. Waiting for Lunar…' if token else 'Saved')
+        self.stop('ack')
+        if token:
+            def done():
+                try:ok=ACK.read_text()==token
+                except OSError:ok=False
+                if not self.m.pending():self.tell('Applied' if ok else 'Saved. Lunar has not confirmed the update.',not ok)
+            self.later('ack',1900,done)
+    def review_edits(self):
+        draft=self.m.pending()
+        if not draft:return
+        dlg=Gtk.Dialog(title='Pending changes',transient_for=self,modal=True)
+        dlg.set_default_size(540,370);dlg.add_button('Back',0);dlg.add_button('Apply all',1)
+        area=dlg.get_content_area();area.set_border_width(16);area.set_spacing(12)
+        add(area,label('Live changes have already been saved.','',True))
+        items=box(True,10);add(area,scroll(items),True);last=None
+        for k,v in draft.items():
+            page=SPEC[k][0]
+            if page!=last:add(items,label(page.upper()));last=page
+            row=add(items,box(False,16));add(row,label(SPEC[k][2],'',True),True)
+            add(row,label(fmt(k,self.m.now[k])+'  →  '+fmt(k,v)))
+        dlg.show_all();ok=dlg.run();dlg.destroy()
+        if ok==1:self.apply()
+    def apply(self):
+        if self.m.pending():self.safe(lambda:self.commit(self.m.pending()))
+    def revert(self):
+        self.m.draft=self.m.now.copy();self.go(self.page if self.page in PAGES else 'Overview')
+    def reset_page(self):
+        updates={k:DEFAULT[k] for k in self.rows if k in DEFAULT}
+        if updates and self.confirm('Reset '+self.page+'?','Live controls reset immediately. Other defaults will wait for Apply.','Reset'):
+            def do():
+                self.m.commit({k:v for k,v in updates.items() if instant(k)})
+                if self.page=='Orbit':
+                    for key in getattr(self,'orbit_extra',{}):self.m.gs['orbit'].reset(key)
+                self.m.draft.update(updates);self.go(self.page)
+            self.safe(do)
+    def async_task(self,key,read,finish):
+        if key in self.busy:return
+        self.busy.add(key)
+        def done(value):
+            self.busy.discard(key)
+            if self.alive:
+                try:finish(value)
+                except Exception as e:self.tell('Reading unavailable · '+str(e)[:74],True)
+            return False
+        def work():
+            try:v=read()
+            except Exception:v=None
+            GLib.idle_add(done,v)
+        threading.Thread(target=work,daemon=True).start()
+    def devices(self):
+        heading(self.list,'Services')
+        b=add(self.list,box(True,0,'inset'));self.service=[]
+        for name,ico,fn in [('Synapse','phone-symbolic',self.phone),('Study Shield','security-high-symbolic',self.study)]:
+            row=line(b);add(row,icon(ico,22))
+            v=field_label(row,name);self.service.append(add(v,label('Checking…','muted',True)))
+            add(row,btn('Open',lambda f=fn:self.safe(f),'tiny'))
+        add(self.list,btn('Refresh status',self.refresh,'flatx','view-refresh-symbolic'))
+        add(self.list,label('DropZone    Super + Shift + D      ·      App search    Super + /','small',True))
+        self.refresh()
+    def refresh(self):
+        def finish(values):
+            if self.page=='Devices':
+                for el,val in zip(self.service,values or ('Unavailable','Unavailable')):el.set_text(val)
+        self.async_task('devices',connections,finish)
+    def phone(self):
+        cli=shutil.which('synapse-native')
+        if cli:subprocess.Popen([cli,'open'])
+        else:syn('Activate',GLib.Variant('(s)',('show',)))
+    def study(self):
+        app=Gio.DesktopAppInfo.new('study-shield.desktop')
+        if not app:
+            matches=[x for x in Gio.AppInfo.get_all() if x.get_name().casefold()=='study shield']
+            if len(matches)==1:app=matches[0]
+        need(app and app.launch([],None),'Open Study Shield from Quick Settings.')
+    def nchange(self):
+        if 'nerd' in self.busy:return
+        start=not UNIT.exists()
+        def change():
+            try:tracking(start);return ''
+            except Exception as e:return str(e)
+        def done(msg):
+            if self.page=='PULSE' and self.ptab=='Stats for Nerds':self.psection(self.ptab)
+            if msg:self.tell(msg,True)
+        self.async_task('nerd',change,done)
+    def nclear(self):
+        if UNIT.exists() or 'nerd' in self.busy:return
+        if self.confirm('Clear sampled history?','This deletes only the PULSE CPU and RAM summaries. System logs and battery history stay intact.','Clear'):
+            self.safe(lambda:store(HIST,None));self.psection(self.ptab)
+    def nerd(self):
+        head=add(self.pbody,box(False,6))
+        add(head,label('Local tracking','h2'),True)
+        add(head,btn('Stop tracking' if UNIT.exists() else 'Start tracking',self.nchange,'tiny'))
+        add(head,btn('Refresh',lambda:self.psection('Stats for Nerds'),'tiny'))
+        add(self.pbody,label('Samples CPU temperature, load and RAM once a minute in your user session, even with Settings closed. Only local summaries are kept.','muted',True))
+        self.nbody=add(self.pbody,box(True,9))
+        add(self.nbody,label('Reading system logs…','small'))
+        self.async_task('nerd',nread,self.nerdshow)
+    def nerdshow(self,result):
+        if self.page!='PULSE' or self.ptab!='Stats for Nerds':return
+        dest=self.nbody;wipe(dest)
+        def table(title,rows):
+            add(dest,label(title,'micro'))
+            b=add(dest,box(True,0,'inset'))
+            for name,value in rows:
+                r=line(b);add(r,label(name,'muted',True),True);add(r,label(value,'num',True))
+        d,boots=result or (None,[])
+        if d is None:add(dest,label('History could not be read.','warning'))
+        elif d:
+            note='Tracking off' if not UNIT.exists() else ('Recent sample' if 0<=time.time()-d['last']<130 else 'Waiting for a fresh reading')
+            add(dest,label(note+'   ·   Last sample  '+ndate(d['last']),'small',True))
+            boxes=add(dest,box(False,7));boxes.set_homogeneous(True)
+            def val(k,i):
+                r=d.get(k)
+                if not r:return '—'
+                return f'{(r[i] if i else r[1]/r[0]):.1f}'+(' °C' if k=='cpu' else '%')
+            for name,v in [('CPU mean',val('cpu',0)),('CPU peak',val('cpu',3)),('Mean load',val('load',0)),('Mean RAM',val('ram',0))]:
+                card=add(boxes,box(True,5,'block'),True);add(card,label(name,'small'));add(card,label(v,'h2'))
+            rows=[('First sample',ndate(d['start'])),('Time covered while awake',span(d['seconds'])),('Samples',f"{d['samples']:,}"),('Lowest CPU temperature',val('cpu',2)),('Peak RAM usage',val('ram',3))]
+            table('SINCE TRACKING STARTED',rows)
+            bins=d.get('bins')
+            if bins:
+                b=add(dest,box(True,6,'block'));add(b,label('CPU TEMPERATURE   /   SHARE OF VALID SAMPLES','micro'))
+                for title,n in zip(['Below 40','40 to <55','55 to <70','70 to <85','85 and up'],bins):
+                    r=add(b,box(False,10));l=add(r,label(title+' °C','small'));l.set_size_request(106,-1)
+                    bar=add(r,Gtk.ProgressBar(),True);bar.set_valign(Gtk.Align.CENTER);bar.set_fraction(n/sum(bins))
+                    l=add(r,label(f'{100*n/sum(bins):.1f}%','num'));l.set_size_request(62,-1)
+            else:add(dest,label('CPU sensor unavailable. No temperature average yet.','muted',True))
+        else:add(dest,label('Waiting for the first sample…' if UNIT.exists() else 'Tracking is off. Earlier temperatures cannot be reconstructed.','muted',True))
+        table('LAPTOP   /   RETAINED LINUX HISTORY',boots or [('Records','Unavailable')])
+        add(dest,label('Boots include restarts. Session lengths include sleep. wtmp and the journal cover different periods and can overlap. Missing shutdown records do not prove a crash. SSD power cycles are separate.','small',True))
+        if d:
+            rows=[]
+            for date,day in sorted(d['days'].items(),reverse=True):
+                r=day.get('cpu')
+                if r:rows.append((date,f'{r[1]/r[0]:.1f} °C mean    /    {r[3]:.1f} °C peak    ·    {r[0]} samples'))
+            if rows:table('CPU   /   LAST 30 SAMPLED DAYS',rows)
+        if not UNIT.exists() and HIST.exists():add(dest,btn('Clear sampled history',self.nclear,'tiny'))
+        dest.show_all()
+    def pulse(self):
+        self.title_label.set_text('PULSE Pro')
+        self.desc.set_text('Hardware readings and diagnostics on this laptop.')
+        top=add(self.list,box(False,6))
+        self.ptabs={}
+        for k in ['Live','Thermals','Battery','Storage','System','Stats for Nerds']:
+            self.ptabs[k]=add(top,btn(k,lambda x=k:self.psection(x),'scene'))
+        self.pbody=add(self.list,box(True,10))
+        if not hasattr(self,'plog'):self.plog=collections.deque(maxlen=305)
+        self.pdrive=None;self.ptemp=None;self.ppower=None;self.last=None
+        self.psection('Live')
+    def psection(self,k):
+        self.ptab=k
+        for s,b in self.ptabs.items():cls(b,'chosen',s==k)
+        self.sc.get_vadjustment().set_value(0)
+        wipe(self.pbody)
+        if k in ('Live','Thermals'):
+            boxes=add(self.pbody,box(False,8));boxes.set_homogeneous(True);self.stats=[]
+            for title in ['CPU load','RAM used','CPU temp','CPU peak']:
+                v=add(boxes,box(True,6,'block'),True);add(v,label(title,'muted'));self.stats.append(add(v,label('—','h2',True)))
+            graphbox=add(self.pbody,box(True,7,'block'))
+            head=add(graphbox,box());add(head,label('LAST 10 MINUTES','micro'),True)
+            for t,c in [('CPU %','#C2C9FF'),('Memory %','#83DEBF'),('CPU °C','#FFBE85')]:
+                add(head,chip(c,10));add(head,label(t,'small'))
+            self.pchart=add(graphbox,Gtk.Image());self.pchart.set_from_pixbuf(trend(self.plog,time.time()))
+            add(graphbox,label('Samples every 2 seconds while Live or Thermals is open. Chart ceiling 100.','small',True))
+            self.pinfo=add(self.pbody,box(True,6));self.pnames=None
+            self.last=None
+        elif k=='Stats for Nerds':self.nerd()
+        elif k=='Battery':
+            b=add(self.pbody,box(True,7,'block'))
+            self.batTitle=add(b,label('Reading battery…','h2',True));self.batDetail=add(b,label('','muted',True))
+            self.batGraph=add(b,Gtk.Image())
+            add(b,label('Last 6 hours    ·    Silver for level    ·    Mint for charging    ·    Gaps for missing samples','small',True))
+            self.pinfo=add(self.pbody,box(True,6));self.pnames=None
+            add(self.pbody,label('Local history keeps one capacity reading per day you open Battery, for up to 90 days. A change in capacity can also reflect calibration.','muted',True))
+            add(self.pbody,btn('Clear capacity history',self.pclear,'flatx tiny'))
+            self.batAt=0
+        elif k=='Storage':
+            used=shutil.disk_usage(Path.home())
+            head=add(self.pbody,box());add(head,label(f'Home volume   ·   {used.free/2**30:.1f} GiB free of {used.total/2**30:.1f} GiB','muted',True),True)
+            add(head,btn('Refresh',self.pdisk,'tiny','view-refresh-symbolic'))
+            self.driveBox=add(self.pbody,box(True,8))
+            add(self.pbody,label('Read-only SMART data from UDisks. Endurance used is a vendor estimate and can exceed 100%. A missing reading cannot establish drive health.','small',True))
+            self.pdisk()
+        else:
+            self.pinfo=add(self.pbody,box(True,6));self.pnames=None
+            model=next((l.split(':',1)[1].strip() for l in ptext(Path('/proc/cpuinfo')).splitlines() if l.startswith('model name') and ':' in l),'Unknown')
+            osname=next((l.partition('=')[2].strip('"') for l in ptext(Path('/etc/os-release')).splitlines() if l.startswith('PRETTY_NAME=')),'Linux')
+            self.ptable([('Laptop',ptext(Path('/sys/class/dmi/id/product_name')) or 'Unavailable'),('Processor',model),('Logical CPUs',str(os.cpu_count() or '—')),('Operating system',osname),('Kernel',platform.release()),('Session',os.environ.get('XDG_SESSION_TYPE','Unknown')),('Uptime at page open',puptime())])
+            add(self.pbody,label('Optional background sampling is managed under Stats for Nerds.','muted',True))
+        self.pbody.show_all();self.tick()
+    def ptable(self,rows):
+        names=[n for n,_ in rows]
+        if names!=self.pnames:
+            self.pnames=names;wipe(self.pinfo);self.pvals=[]
+            block=add(self.pinfo,box(True,0,'inset'))
+            for n in names:
+                row=line(block);add(row,label(n,'muted',True),True)
+                self.pvals.append(add(row,label('','num',True)))
+            self.pinfo.show_all()
+        for w,(_,v) in zip(self.pvals,rows):w.set_text(v)
+    def pclear(self):
+        if 'battery' in self.busy:self.tell('Wait for this reading to finish.');return
+        if self.confirm('Clear capacity history?','This removes only the local daily PULSE readings.','Clear'):
+            self.safe(lambda:store(PLOG,None))
+            if not PLOG.exists():self.ptable([('Capacity history','Cleared')]);self.batAt=time.time()
+    def pdisk(self):
+        if 'smart' not in self.busy:
+            wipe(self.driveBox);add(self.driveBox,label('Checking drive information…','muted'));self.driveBox.show_all()
+        def done(result):
+            if self.page!='PULSE' or self.ptab!='Storage':return
+            wipe(self.driveBox)
+            if not result:add(self.driveBox,label('No drive telemetry available. Check whether UDisks can see your drive.','muted',True))
+            for title,rows,flags in result or []:
+                add(self.driveBox,label(title,'h2',True))
+                for alert in flags:add(self.driveBox,label(alert,'warning',True))
+                b=add(self.driveBox,box(True,0,'inset'))
+                for name,v in rows:
+                    r=line(b);add(r,label(name,'muted',True),True);add(r,label(v,'num',True))
+            self.driveBox.show_all()
+        self.async_task('smart',udisks,done)
+    def tick(self):
+        if self.page!='PULSE':return True
+        if self.ptab in ('Live','Thermals'):
+            def system(row):
+                if self.page!='PULSE' or self.ptab not in ('Live','Thermals'):return
+                if not row:self.tell('System readings unavailable.',True);return
+                t,now,ram,temp,table,values=row
+                usage=None
+                if self.last and now[0]>self.last[0]:
+                    usage=max(0,min(100,100*(1-(now[1]-self.last[1])/(now[0]-self.last[0]))))
+                self.last=now;self.plog.append((t,usage,ram,temp))
+                temps=[x[3] for x in self.plog if x[3] is not None and 0<=t-x[0]<=600]
+                fmt=lambda v:'—' if v is None else f'{v:.0f} °C'
+                for w,v in zip(self.stats,['…' if usage is None else f'{usage:.0f}%',f'{ram:.0f}%',fmt(temp),fmt(max(temps,default=None))]):w.set_text(v)
+                self.pchart.set_from_pixbuf(trend(self.plog,t))
+                if self.ptab=='Live':self.ptable([('Memory',values[0]),('Home volume',values[1]),('Power',values[3])])
+                else:self.ptable([('CPU average · 10 min',fmt(sum(temps)/len(temps) if temps else None))]+([(n,fmt(x) if isinstance(x,float) else x) for n,x in table.items()] or [('Sensors','Unavailable')]))
+            self.async_task('cpu',sample,system)
+        if self.ptab!='Battery' or (self.batAt and time.time()-self.batAt<12):return True
+        self.batAt=time.time();ask=time.time()-self.queried>180
+        def gather():
+            p,points=power(ask);return p,points,*daily(p)
+        def finish(value):
+            if self.page!='PULSE' or self.ptab!='Battery':return
+            p,points,days,err=value or ({},[],[],'Battery service unavailable')
+            now=int(time.time())
+            if ask:self.history=points;self.queried=now
+            top,detail=describe(p)
+            self.batTitle.set_text(top);self.batDetail.set_text(detail)
+            pct=p.get('Percentage')
+            if pct is not None and (not self.recent or now-self.recent[-1][0]>=60 or pct!=self.recent[-1][1]):
+                self.recent.append((now,pct,p.get('State',0)));del self.recent[:-500]
+            self.batGraph.set_from_pixbuf(graph(series(self.history+self.recent,now),now))
+            health=wear(p)
+            change='No baseline yet' if not days else 'Baseline saved today' if len(days)==1 else f'{days[-1][1]-days[0][1]:+.1f} points over {days[-1][0]-days[0][0]} days'
+            self.ptable([('Capacity vs design','Unavailable' if health is None else f'{health:.1f}%'),('Capacity change',err or change),('Days sampled',str(len(days)))])
+        self.async_task('battery',gather,finish)
+        return True
+    def profiles(self):
+        top=add(self.list,box(False,8))
+        add(top,btn('Save as new',lambda:self.safe(self.save_as),'bright','list-add-symbolic'))
+        add(top,btn('Import',lambda:self.safe(self.import_profile),'','document-open-symbolic'))
+        add(top,btn('Export current',lambda:self.safe(lambda:self.export('Current',self.m.draft)),'','document-save-symbolic'))
+        add(top,box(),True)
+        if UNDO.exists():add(top,btn('Undo switch',lambda:self.safe(lambda:self.switch_profile('Previous settings',self.m.undo_values(),True)),'flatx','edit-undo-symbolic'))
+        add(self.list,label('Save captures the preview, including pending changes. Switching profiles applies the reviewed changes immediately.','muted',True))
+        if 'Personal' in self.m.profiles and self.m.profiles['Personal']==self.m.profiles.get('Family'):
+            add(self.list,label('Both profiles start the same. Adjust your settings, then use Update snapshot on the profile you want to customise.','small',True))
+        heading(self.list,'Local profiles')
+        for n,d in self.m.profiles.items():
+            block=add(self.list,box(True,9,'block'));row=add(block,box(False,10))
+            add(row,cls(icon('avatar-default-symbolic',21),'glyph'))
+            col=add(row,box(True,4),True)
+            title=add(col,label(n,'h2'));title.set_ellipsize(Pango.EllipsizeMode.END);title.set_max_width_chars(22);title.set_tooltip_text(n)
+            dif=len(self.m.changes(d))
+            missing=len(set(d)-set(self.m.now))
+            desc=('Matches current settings' if not dif else f'{dif} different setting'+('s' if dif!=1 else ''))+(f' · {missing} unavailable' if missing else '')
+            add(col,label(desc,'muted',True))
+            for key in ['background','accentHex']:
+                if key in d:add(row,chip(d[key],24))
+            use=add(row,btn('Review',lambda name=n,state=d:self.safe(lambda:self.switch_profile(name,state)),'bright'))
+            use.set_sensitive(bool(dif))
+            actions=add(block,box(False,6))
+            add(actions,btn('Update snapshot',lambda name=n:self.safe(lambda:self.replace_profile(name)),'tiny'))
+            add(actions,btn('Export',lambda name=n,state=d:self.safe(lambda:self.export(name,state)),'tiny'))
+            add(actions,box(),True)
+            add(actions,btn('Delete',lambda name=n:self.safe(lambda:self.delete_profile(name)),'flatx remove tiny'))
+        heading(self.list,'Profile scope')
+        recovery=D/'hexane-recovery/recovery.py'
+        if recovery.is_file():add(self.list,btn('Open HEXANE Recovery',lambda:self.safe(lambda:subprocess.Popen(['/usr/bin/python3','-I',str(recovery),'--gui'])),'','drive-harddisk-symbolic'))
+        add(self.list,label('Profiles contain preferences only. Your account, icons, files, phone pairing and Study Shield lock stay untouched.','small',True))
+    def ask_name(self,name=''):
+        dlg=Gtk.Dialog(title='Save profile',transient_for=self,modal=True)
+        dlg.add_button('Cancel',0);dlg.add_button('Save',1)
+        c=dlg.get_content_area();c.set_border_width(16)
+        e=add(c,Gtk.Entry());e.set_text(name);e.set_max_length(32);e.set_width_chars(32);e.set_placeholder_text('Profile name')
+        e.set_activates_default(True);dlg.set_default_response(1);dlg.show_all()
+        ok=dlg.run();name=e.get_text().strip();dlg.destroy()
+        if ok==1:
+            validate_name(name)
+            need(name not in self.m.profiles,'Name already in use. Use Update snapshot instead.')
+            return name
+    def save_as(self):
+        name=self.ask_name()
+        if name:self.m.save_profile(name,self.m.draft);self.go('Profiles')
+    def replace_profile(self,name):
+        if self.confirm('Update '+name+'?','Replace this snapshot with the settings shown in the preview.','Update'):
+            self.m.save_profile(name,{**self.m.profiles[name],**self.m.draft});self.m.recent=name;self.go('Profiles')
+    def delete_profile(self,name):
+        if self.confirm('Delete '+name+'?','Your current desktop will stay as it is.','Delete'):
+            self.m.save_profile(name,None);self.go('Profiles')
+    def switch_profile(self,name,d,undo=False):
+        need(not self.m.pending(),'Apply or discard pending edits before switching profiles.')
+        delta=self.m.changes(d)
+        if not delta:self.tell('Already matches this profile.');return
+        dlg=Gtk.Dialog(title='Review changes',transient_for=self,modal=True)
+        dlg.set_default_size(610,528);dlg.add_button('Cancel',0);dlg.add_button('Undo' if undo else 'Apply profile',1)
+        c=dlg.get_content_area();c.set_border_width(15);c.set_spacing(10)
+        add(c,label(name+'   ·   '+str(len(delta))+' changes','h2',True))
+        view='Controls' if any(k in delta for k in COL+['pulse']) else 'Window' if 'joined' in delta else 'Desktop'
+        compare=add(c,box(False,10))
+        for text,settings in [('Current',self.m.now),('After switch',{**self.m.now,**delta})]:
+            b=add(compare,box(True,5),True);add(b,label(text,'',True))
+            add(b,Gtk.Image.new_from_pixbuf(self.art.render({**DEFAULT,**settings},278,view)))
+        l=box(True,9);add(c,scroll(l),True)
+        for k,v in delta.items():
+            r=add(l,box());add(r,label(SPEC[k][2],'',True),True)
+            add(r,label(fmt(k,self.m.now[k])+'   →   '+fmt(k,v)))
+        skipped=set(d)-set(self.m.now)
+        if 'moon' in delta and delta['moon']:add(c,label('Selene will replace your wallpaper. Profiles do not store images.', '',True))
+        if skipped:add(c,label(f'{len(skipped)} unavailable settings will be skipped.'))
+        dlg.show_all();ok=dlg.run();dlg.destroy()
+        if ok==1:
+            self.commit(delta,not undo)
+            if undo:UNDO.unlink(missing_ok=True)
+            self.m.recent=name;self.go('Profiles');self.tell('Profile applied.' if not undo else 'Previous settings restored.')
+    def choose_file(self,save,n=''):
+        dlg=Gtk.FileChooserDialog(title='Export profile' if save else 'Import profile',transient_for=self,action=Gtk.FileChooserAction.SAVE if save else Gtk.FileChooserAction.OPEN)
+        dlg.add_button('Cancel',Gtk.ResponseType.CANCEL);dlg.add_button('Export' if save else 'Import',Gtk.ResponseType.ACCEPT)
+        filefilter=Gtk.FileFilter();filefilter.set_name('HEXANE profiles (.json)');filefilter.add_pattern('*.json');dlg.add_filter(filefilter)
+        if save:dlg.set_current_name('Hexane-'+re.sub('[^a-zA-Z0-9_-]','-',n)+'.json');dlg.set_do_overwrite_confirmation(True)
+        ok=dlg.run();f=dlg.get_filename();dlg.destroy()
+        if ok==Gtk.ResponseType.ACCEPT and f:return Path(f)
+    def export(self,n,d):
+        f=self.choose_file(True,n)
+        if f:
+            need(f.suffix.lower()=='.json' and f.resolve() not in (CFG.resolve(),PRO.resolve(),UNDO.resolve()),'Choose a separate .json file.')
+            store(f,encode(n,d));self.tell('Exported '+f.name)
+    def import_profile(self):
+        f=self.choose_file(False)
+        if not f:return
+        n,d=unpack(load(f));n=self.ask_name(n)
+        if n:self.m.save_profile(n,d);self.go('Profiles');self.tell('Imported for review. Desktop unchanged.')
+def run():
+    if sys.argv[1:] not in ([],['--open'],['--pulse']):sys.exit('Use --open or --pulse.')
+    pulse='--pulse' in sys.argv
+    app=Gtk.Application(application_id='com.hexane.Settings')
+    def command(a,show_pulse):
+        try:
+            w=a.get_active_window()
+            if not isinstance(w,Window):
+                w=next((x for x in a.get_windows() if isinstance(x,Window)),None) or Window(a)
+            w.show_all();w.present()
+            if show_pulse:w.go('PULSE')
+            return 0
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            dlg=Gtk.MessageDialog(modal=True,text='Could not open HEXANE Settings',buttons=Gtk.ButtonsType.CLOSE)
+            dlg.format_secondary_text(str(e)[:320]);dlg.run();dlg.destroy();return 1
+    action=Gio.SimpleAction.new('pulse',None)
+    action.connect('activate',lambda *_:command(app,True))
+    app.add_action(action)
+    app.connect('activate',lambda a:command(a,False))
+    app.register(None)
+    if app.get_is_remote():
+        if pulse:app.activate_action('pulse',None)
+        else:app.activate()
+        bus=app.get_dbus_connection()
+        if bus:bus.flush_sync(None)
+        return 0
+    # First launch uses the same window as later D-Bus requests.
+    if pulse:command(app,True)
+    return app.run([sys.argv[0]])
+if __name__=='__main__':sys.exit(run())

@@ -1,0 +1,8 @@
+{
+  "uuid": "lunar@hexane.local",
+  "name": "Hexane Lunar",
+  "description": "Floating Zorin taskbar, desktop forecast and music controls, Synapse DropZone, glass menus and app search.",
+  "version": 1,
+  "settings-schema": "org.gnome.shell.extensions.hexane-lunar",
+  "shell-version": ["46"]
+}

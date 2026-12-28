@@ -1,0 +1,143 @@
+.hx-section { background-color: rgba(14,16,22,0.80); }
+.hx-desk { color: #fafbff; spacing: 3px; }
+.hx-datebtn { color: #eef2fa; padding: 3px 16px; border-radius: 20px; }
+.hx-datebtn:hover { background-color: rgba(17,20,30,0.48); }
+.hx-date { font-size: 14px; font-weight: 600; text-shadow: 0 1px 5px rgba(0,0,0,0.95); }
+.hx-hour { font-family: Inter, Cantarell, sans-serif; font-weight: 300; font-size: 92px; text-shadow: 0 3px 16px rgba(1,4,10,0.70); }
+.hx-sky, .hx-detail, .hx-media {
+  border: 1px solid rgba(223,232,255,0.22);
+  border-radius: 27px;
+  background-color: rgba(13,16,25,0.78);
+  color: #f6f8ff;
+  padding: 4px;
+  box-shadow: 0 5px 16px rgba(0,0,0,0.22);
+  font-size: 14px;
+}
+.hx-sky { margin-top: 1px; }
+.hx-weather { spacing: 8px; }
+.hx-city { color: #c1cddd; margin-right: 4px; }
+.hx-dot { width: 8px; height: 8px; border-radius: 8px; }
+.hx-sep { width: 1px; height: 16px; background-color: rgba(255,255,255,0.24); }
+.hx-click { padding: 7px 13px; border-radius: 20px; transition-duration: 125ms; }
+.hx-click:hover, .hx-control:hover, .hx-close:hover, .hx-vizbtn:hover, .hx-result:hover, .hx-result:selected { background-color: rgba(197,219,255,0.16); }
+.hx-detail { padding: 13px 22px 16px 22px; margin-top: 7px; border-radius: 22px; spacing: 10px; background-color: rgba(18,21,31,0.94); }
+.hx-detail-row { width: 342px; spacing: 11px; }
+.hx-head, .hx-title { font-weight: 600; font-size: 15px; }
+.hx-summary { font-weight: 600; font-size: 17px; }
+.hx-day { width: 53px; color: #e6edf8; font-weight: 600; }
+.hx-desc, .hx-sub { color: #c2cce0; }
+.hx-note { font-size: 12px; color: #aab7ce; }
+.hx-range { font-weight: 600; }
+.hx-chart { height: 72px; spacing: 5px; }
+.hx-bar { width: 9px; border-radius: 4px; }
+.hx-close, .hx-control { padding: 6px; border-radius: 22px; transition-duration: 120ms; }
+.hx-media { padding: 10px 15px; margin-top: 8px; spacing: 6px; border-radius: 24px; }
+.hx-track { width: 165px; spacing: 2px; margin-left: 5px; }
+.hx-sub { font-size: 12px; }
+.hx-control { height: 25px; width: 23px; }
+.hx-cover { background-color: rgba(255,255,255,0.07); border-radius: 12px; }
+.hx-vizbtn { padding: 5px 6px; border-radius: 12px; }
+.hx-viz { spacing: 2px; height: 28px; }
+.hx-level { width: 3px; height: 26px; border-radius: 4px; background-color: #c1deff; }
+.hx-menu .popup-menu-content, .hx-menu .quick-settings, .hx-menu .datemenu-popover,
+.hx-banners .notification-banner, .hx-banners .notification, .hx-finder {
+  background-color: rgba(21,22,27,0.93);
+  color: #f4f6fc;
+  border: 1px solid rgba(223,233,255,0.19);
+  box-shadow: 0 8px 23px rgba(0,0,0,0.25);
+  border-radius: 25px;
+}
+/* Keep Zorin's accent on both halves of split toggles, and on the sliders. */
+.hx-menu .message, .hx-menu .calendar { border-radius: 18px; }
+.hx-menu .quick-toggle, .hx-menu .quick-toggle-arrow { transition-duration: 125ms; }
+.hx-menu .slider { -barlevel-height: 9px; -slider-handle-radius: 8px; }
+.hx-banners .notification-banner { margin: 10px; padding: 12px; }
+.hx-finder { width: 475px; padding: 16px; background-color: rgba(19,23,32,0.97); }
+.hx-entry, .hx-entry:focus { padding: 14px; color: #f8faff; background-color: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.19); border-radius: 15px; font-size: 20px; }
+.hx-results { spacing: 4px; }
+.hx-result { padding: 9px 12px; border-radius: 14px; color: #f5f8ff; font-size: 16px; }
+.hx-result-line { spacing: 14px; width: 403px; }
+/* Only use the more translucent tint when a live blur is attached. */
+.hx-menu.hx-glass .popup-menu-content, .hx-menu.hx-glass .quick-settings,
+.hx-menu.hx-glass .datemenu-popover {
+  background-color: rgba(19, 21, 27, 0.69);
+  border-color: rgba(234, 239, 249, 0.23);
+}
+.hx-terminal-frost { background-color: rgba(18, 20, 27, 0.025); border-radius: 13px; }
+
+/* Lunar 2 • keep Zorin's native controls, styles are scoped to the popovers. */
+.hx-menu .quick-settings { padding: 13px; border-radius: 26px; }
+.hx-menu .quick-settings-grid { spacing-rows: 9px; spacing-columns: 10px; }
+.hx-menu .quick-toggle, .hx-menu .quick-toggle-arrow, .hx-menu .icon-button {
+  background-color: rgba(200,214,247,0.10); color: #e4ebfa;
+}
+.hx-menu .quick-toggle:hover, .hx-menu .quick-toggle-arrow:hover, .hx-menu .icon-button:hover { background-color: rgba(203,222,255,0.19); }
+.hx-menu .quick-toggle:checked, .hx-menu .quick-toggle-arrow:checked, .hx-menu .quick-menu-toggle:checked .quick-toggle-arrow { background-color: #bfd9ff; color: #0e1b30; }
+.hx-menu .quick-toggle .quick-toggle-subtitle { font-size: 0.88em; }
+.hx-menu .quick-toggle-menu { background-color: rgba(32,38,51,0.97); color: #f5f8ff; border-radius: 19px; }
+.hx-menu .slider { -barlevel-active-background-color: #bfd9ff; -barlevel-background-color: rgba(191,217,255,0.19); color: #eef5ff; }
+.hx-pulse { background-color: rgba(6,10,18,0.56); border: 1px solid rgba(205,224,255,0.16); border-radius: 18px; padding: 13px 12px; color: #f1f6ff; transition-duration: 140ms; }
+.hx-pulse:hover, .hx-pulse:focus { background-color: rgba(58,71,98,0.74); border-color: rgba(211,226,255,0.34); }
+.hx-pulse-inner { spacing: 13px; }
+.hx-brand { spacing: 5px; font-size: 12px; font-weight: 700; color: #bfd9ff; }
+.hx-metric { spacing: 6px; min-width: 64px; }
+.hx-reading { spacing: 4px; }
+.hx-unit { font-size: 10px; font-weight: 600; color: #c1cede; }
+.hx-number { font-weight: 600; font-size: 12px; }
+.hx-track-meter { background-color: rgba(191,210,247,0.15); border-radius: 2px; }
+.hx-track-fill { background-color: #bfd9ff; border-radius: 2px; }
+.hx-banners .notification-banner, .hx-banners .notification { background-color: rgba(18,23,33,0.96); border-radius: 21px; border: 1px solid rgba(197,220,255,0.22); }
+.hx-banners .notification-banner .message-title, .hx-menu .message-title { font-weight: 700; }
+.hx-banners .notification-button, .hx-menu .notification-button { border-radius: 13px; background-color: rgba(200,220,255,0.12); }
+.hx-focus { padding: 10px 20px; background-color: rgba(11,21,34,0.89); color: #c7dcff; border: 1px solid rgba(186,221,255,0.25); border-radius: 22px; spacing: 11px; font-size: 14px; font-weight: 600; }
+.hx-hover .hx-weather, .hx-hover .hx-sub { color: #f4f8ff; }
+.hx-hover.hx-media, .hx-hover.hx-sky, .hx-hover.hx-detail { border-color: rgba(230,243,255,0.55); transition-duration: 145ms; }
+.hx-hour-button { background-color: transparent; padding: 0; }
+.hx-menu.hx-tone-0 .quick-toggle:checked, .hx-menu.hx-tone-0 .quick-toggle-arrow:checked, .hx-menu.hx-tone-0 .quick-menu-toggle:checked .quick-toggle-arrow { background-color: rgb(255,186,186); color: #121826; }
+.hx-menu.hx-tone-0 .slider { -barlevel-active-background-color: rgb(255,186,186); }
+.hx-banners.hx-tone-0 .notification-banner { border-left: 3px solid rgb(255,186,186); }
+.hx-menu.hx-tone-1 .quick-toggle:checked, .hx-menu.hx-tone-1 .quick-toggle-arrow:checked, .hx-menu.hx-tone-1 .quick-menu-toggle:checked .quick-toggle-arrow { background-color: rgb(255,212,186); color: #121826; }
+.hx-menu.hx-tone-1 .slider { -barlevel-active-background-color: rgb(255,212,186); }
+.hx-banners.hx-tone-1 .notification-banner { border-left: 3px solid rgb(255,212,186); }
+.hx-menu.hx-tone-2 .quick-toggle:checked, .hx-menu.hx-tone-2 .quick-toggle-arrow:checked, .hx-menu.hx-tone-2 .quick-menu-toggle:checked .quick-toggle-arrow { background-color: rgb(255,238,186); color: #121826; }
+.hx-menu.hx-tone-2 .slider { -barlevel-active-background-color: rgb(255,238,186); }
+.hx-banners.hx-tone-2 .notification-banner { border-left: 3px solid rgb(255,238,186); }
+.hx-menu.hx-tone-3 .quick-toggle:checked, .hx-menu.hx-tone-3 .quick-toggle-arrow:checked, .hx-menu.hx-tone-3 .quick-menu-toggle:checked .quick-toggle-arrow { background-color: rgb(246,255,186); color: #121826; }
+.hx-menu.hx-tone-3 .slider { -barlevel-active-background-color: rgb(246,255,186); }
+.hx-banners.hx-tone-3 .notification-banner { border-left: 3px solid rgb(246,255,186); }
+.hx-menu.hx-tone-4 .quick-toggle:checked, .hx-menu.hx-tone-4 .quick-toggle-arrow:checked, .hx-menu.hx-tone-4 .quick-menu-toggle:checked .quick-toggle-arrow { background-color: rgb(221,255,186); color: #121826; }
+.hx-menu.hx-tone-4 .slider { -barlevel-active-background-color: rgb(221,255,186); }
+.hx-banners.hx-tone-4 .notification-banner { border-left: 3px solid rgb(221,255,186); }
+.hx-menu.hx-tone-5 .quick-toggle:checked, .hx-menu.hx-tone-5 .quick-toggle-arrow:checked, .hx-menu.hx-tone-5 .quick-menu-toggle:checked .quick-toggle-arrow { background-color: rgb(195,255,186); color: #121826; }
+.hx-menu.hx-tone-5 .slider { -barlevel-active-background-color: rgb(195,255,186); }
+.hx-banners.hx-tone-5 .notification-banner { border-left: 3px solid rgb(195,255,186); }
+.hx-menu.hx-tone-6 .quick-toggle:checked, .hx-menu.hx-tone-6 .quick-toggle-arrow:checked, .hx-menu.hx-tone-6 .quick-menu-toggle:checked .quick-toggle-arrow { background-color: rgb(186,255,203); color: #121826; }
+.hx-menu.hx-tone-6 .slider { -barlevel-active-background-color: rgb(186,255,203); }
+.hx-banners.hx-tone-6 .notification-banner { border-left: 3px solid rgb(186,255,203); }
+.hx-menu.hx-tone-7 .quick-toggle:checked, .hx-menu.hx-tone-7 .quick-toggle-arrow:checked, .hx-menu.hx-tone-7 .quick-menu-toggle:checked .quick-toggle-arrow { background-color: rgb(186,255,229); color: #121826; }
+.hx-menu.hx-tone-7 .slider { -barlevel-active-background-color: rgb(186,255,229); }
+.hx-banners.hx-tone-7 .notification-banner { border-left: 3px solid rgb(186,255,229); }
+.hx-menu.hx-tone-8 .quick-toggle:checked, .hx-menu.hx-tone-8 .quick-toggle-arrow:checked, .hx-menu.hx-tone-8 .quick-menu-toggle:checked .quick-toggle-arrow { background-color: rgb(186,255,255); color: #121826; }
+.hx-menu.hx-tone-8 .slider { -barlevel-active-background-color: rgb(186,255,255); }
+.hx-banners.hx-tone-8 .notification-banner { border-left: 3px solid rgb(186,255,255); }
+.hx-menu.hx-tone-9 .quick-toggle:checked, .hx-menu.hx-tone-9 .quick-toggle-arrow:checked, .hx-menu.hx-tone-9 .quick-menu-toggle:checked .quick-toggle-arrow { background-color: rgb(186,229,255); color: #121826; }
+.hx-menu.hx-tone-9 .slider { -barlevel-active-background-color: rgb(186,229,255); }
+.hx-banners.hx-tone-9 .notification-banner { border-left: 3px solid rgb(186,229,255); }
+.hx-menu.hx-tone-10 .quick-toggle:checked, .hx-menu.hx-tone-10 .quick-toggle-arrow:checked, .hx-menu.hx-tone-10 .quick-menu-toggle:checked .quick-toggle-arrow { background-color: rgb(186,203,255); color: #121826; }
+.hx-menu.hx-tone-10 .slider { -barlevel-active-background-color: rgb(186,203,255); }
+.hx-banners.hx-tone-10 .notification-banner { border-left: 3px solid rgb(186,203,255); }
+.hx-menu.hx-tone-11 .quick-toggle:checked, .hx-menu.hx-tone-11 .quick-toggle-arrow:checked, .hx-menu.hx-tone-11 .quick-menu-toggle:checked .quick-toggle-arrow { background-color: rgb(195,186,255); color: #121826; }
+.hx-menu.hx-tone-11 .slider { -barlevel-active-background-color: rgb(195,186,255); }
+.hx-banners.hx-tone-11 .notification-banner { border-left: 3px solid rgb(195,186,255); }
+.hx-menu.hx-tone-12 .quick-toggle:checked, .hx-menu.hx-tone-12 .quick-toggle-arrow:checked, .hx-menu.hx-tone-12 .quick-menu-toggle:checked .quick-toggle-arrow { background-color: rgb(221,186,255); color: #121826; }
+.hx-menu.hx-tone-12 .slider { -barlevel-active-background-color: rgb(221,186,255); }
+.hx-banners.hx-tone-12 .notification-banner { border-left: 3px solid rgb(221,186,255); }
+.hx-menu.hx-tone-13 .quick-toggle:checked, .hx-menu.hx-tone-13 .quick-toggle-arrow:checked, .hx-menu.hx-tone-13 .quick-menu-toggle:checked .quick-toggle-arrow { background-color: rgb(246,186,255); color: #121826; }
+.hx-menu.hx-tone-13 .slider { -barlevel-active-background-color: rgb(246,186,255); }
+.hx-banners.hx-tone-13 .notification-banner { border-left: 3px solid rgb(246,186,255); }
+.hx-menu.hx-tone-14 .quick-toggle:checked, .hx-menu.hx-tone-14 .quick-toggle-arrow:checked, .hx-menu.hx-tone-14 .quick-menu-toggle:checked .quick-toggle-arrow { background-color: rgb(255,186,238); color: #121826; }
+.hx-menu.hx-tone-14 .slider { -barlevel-active-background-color: rgb(255,186,238); }
+.hx-banners.hx-tone-14 .notification-banner { border-left: 3px solid rgb(255,186,238); }
+.hx-menu.hx-tone-15 .quick-toggle:checked, .hx-menu.hx-tone-15 .quick-toggle-arrow:checked, .hx-menu.hx-tone-15 .quick-menu-toggle:checked .quick-toggle-arrow { background-color: rgb(255,186,212); color: #121826; }
+.hx-menu.hx-tone-15 .slider { -barlevel-active-background-color: rgb(255,186,212); }
+.hx-banners.hx-tone-15 .notification-banner { border-left: 3px solid rgb(255,186,212); }

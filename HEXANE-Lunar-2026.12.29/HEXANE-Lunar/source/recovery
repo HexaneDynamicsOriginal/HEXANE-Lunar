@@ -1,0 +1,347 @@
+#!/usr/bin/python3
+"""HEXANE Recovery • local, same-account restore points for the Zorin desktop."""
+import os,sys,stat,hashlib,time,tempfile,json,re,fcntl,zipfile,uuid,shutil,subprocess
+from pathlib import Path
+from contextlib import contextmanager
+from gi.repository import Gio,GLib
+HOME=Path.home()
+DATA=Path(GLib.get_user_data_dir())
+CONFIG=Path(GLib.get_user_config_dir())
+STATE=Path(os.getenv('XDG_STATE_HOME') or HOME/'.local/state')
+VAULT=STATE/'hexane-recovery'
+APP=DATA/'hexane-recovery/recovery.py'
+ENTRY=DATA/'applications/com.hexane.Recovery.desktop'
+EXT=DATA/'gnome-shell/extensions'
+IDS=[s+'@hexane.local' for s in 'lunar orbit-power synapse-native study-shield-entry hide-night-light-tile lunar-popup-flow lunar-perseids lunar-tile-order'.split()]
+KEYS=['enabled-extensions','disabled-extensions']
+SHELL='org.gnome.shell'
+TERM='use-theme-transparency background-transparency-percent use-transparent-background'
+SCHEMAS={'org.gnome.desktop.interface':'cursor-theme enable-animations font-name accent-color',
+         'org.gnome.desktop.background':'picture-uri picture-uri-dark picture-options',
+         'org.gnome.desktop.screensaver':'picture-uri',
+         'org.gnome.shell.extensions.hexane-lunar':'hexane-search hexane-drop weather panel media blur drop',
+         'org.gnome.shell.extensions.hexane-orbit':'active filter volume brightness microphone caps bluetooth synapse transfers study'}
+BASE={'data':DATA,'config':CONFIG,'state':STATE,'native':HOME/'.local/share/hexane-synapse-native'}
+FIXED={'data':'hexane-settings/settings.py hexane-settings/original.json hexane-orbit/power.py hexane-orbit/install.json applications/com.hexane.Settings.desktop applications/hexane-orbit.desktop nautilus-python/extensions/hexane_synapse_native.py',
+       'native':'launch.py manager.py model.py bridge.py install.json',
+       'config':'hexane-settings/lunar.json hexane-synapse-native/phone-media gtk-3.0/gtk.css gtk-4.0/gtk.css',
+       'state':'hexane-lunar/install-v1.json hexane-lunar/studio-v2.json hexane-lunar/before-suite-v2.json hexane-lunar/before-night-21.json hexane-lunar/phase-0.svg hexane-lunar/phase-1.svg hexane-lunar/selene-v1/relief hexane-lunar/selene-v1/render hexane-lunar/selene-v1/moon.c hexane-lunar/selene-v1/prior.json'}
+TREES=['data/gnome-shell/extensions/'+i for i in IDS]+['data/icons/Hexane-Lunar']
+FILES={k+'/'+v for k,vs in FIXED.items() for v in vs.split()}
+CSS=re.compile(rb'/\* Hexane Lunar v1 - start \*/.*?/\* Hexane Lunar v1 - end \*/',re.S)
+LIMIT=320*1024**2
+def require(ok,text):
+    if not ok:raise ValueError(text)
+def digest(data):return hashlib.sha256(data).hexdigest()
+def path(name):
+    parts=name.split('/')
+    require(all(p not in ('','.','..') for p in parts),'Invalid path')
+    require(name in FILES or any(name.startswith(t+'/') for t in TREES) or
+            re.fullmatch(r'state/hexane-lunar/selene-v1/luna-[0-9]+\.jpg',name),'Unmanaged path '+name)
+    p=BASE[parts[0]]
+    for part in parts[1:]:
+        p=p/part
+        require(not p.is_symlink(),'Link preserved, refusing to follow '+str(p))
+    return p
+def read(p):
+    require(not p.is_symlink(),'Link preserved at '+str(p))
+    if not p.exists():return None
+    st=p.stat()
+    require(stat.S_ISREG(st.st_mode) and st.st_uid==os.getuid() and st.st_size<=LIMIT,'Unexpected file '+str(p))
+    return p.read_bytes()
+def put(p,data,mode=0o600):
+    if data is None:p.unlink(missing_ok=True);return
+    p.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=p.parent,delete=False) as f:
+        f.write(data);f.flush();os.fsync(f.fileno())
+    try:
+        os.chmod(f.name,mode)
+        os.replace(f.name,p)
+    finally:Path(f.name).unlink(missing_ok=True)
+def css(data):
+    data=data or b''
+    matches=CSS.findall(data)
+    require(len(matches)<=1 and data.count(b'Hexane Lunar v1 -')==2*len(matches),'Ambiguous Lunar CSS. Preserved.')
+    return matches[0] if matches else None
+def inventory():
+    names=set(FILES)
+    for tree in TREES:
+        root=path(tree+'/metadata.json').parent
+        if not root.exists():continue
+        require(root.is_dir(),'Unexpected folder '+str(root))
+        def error(e):raise e
+        for parent,dirs,files in os.walk(root,onerror=error):
+            dirs[:]=[d for d in dirs if d!='__pycache__']
+            for d in dirs:require(not (Path(parent)/d).is_symlink(),'Linked directory in '+tree)
+            for f in files:
+                if not f.endswith(('.pyc','.swp','~')):names.add('data/'+str((Path(parent)/f).relative_to(DATA)))
+    root=path('state/hexane-lunar/selene-v1/render').parent
+    for p in root.glob('luna-*.jpg'):
+        if re.fullmatch(r'luna-[0-9]+\.jpg',p.name):names.add('state/'+str(p.relative_to(STATE)))
+    return names
+def collect():
+    items={};total=0
+    for name in sorted(inventory()):
+        p=path(name);data=read(p)
+        if name.endswith('/gtk.css'):data=css(data)
+        if data is None:continue
+        total+=len(data)
+        require(total<=LIMIT,'Backup exceeds 320 MiB. No changes made.')
+        items[name]=(data,stat.S_IMODE(p.stat().st_mode)&0o777)
+    return items
+def schema(sid,items):
+    src=Gio.SettingsSchemaSource.get_default()
+    if sid.startswith('terminal/'):
+        require(re.fullmatch('terminal/[0-9a-fA-F-]{36}',sid),'Invalid profile')
+        profile=src.lookup('org.gnome.Terminal.Legacy.Profile',True)
+        if not profile:return None
+        return Gio.Settings.new_full(profile,None,'/org/gnome/terminal/legacy/profiles:/:'+sid.split('/')[1]+'/')
+    if sid.startswith('org.gnome.shell.extensions.'):
+        i=0 if sid.endswith('lunar') else 1
+        key=TREES[i]+'/schemas/gschemas.compiled'
+        if key not in items:return None
+        with tempfile.TemporaryDirectory() as tmp:
+            put(Path(tmp)/'gschemas.compiled',items[key][0])
+            src=Gio.SettingsSchemaSource.new_from_directory(tmp,src,False)
+    sc=src.lookup(sid,True)
+    return Gio.Settings.new_full(sc,None,None) if sc else None
+def value(s,key):
+    v=s.get_user_value(key)
+    return None if v is None else v.unpack()
+def capture(reason):
+    items=collect()
+    settings={}
+    groups=dict(SCHEMAS)
+    profiles=schema('org.gnome.Terminal.ProfilesList',items)
+    if profiles and profiles.props.settings_schema.has_key('default'):
+        pid=profiles.get_string('default')
+        if re.fullmatch('[0-9a-fA-F-]{36}',pid):groups['terminal/'+pid]=TERM
+    for sid,keys in groups.items():
+        s=schema(sid,items)
+        if s:
+            settings[sid]={k:value(s,k) for k in keys.split() if s.props.settings_schema.has_key(k)}
+    sh=schema(SHELL,items)
+    require(sh is not None,'GNOME Shell settings missing')
+    lists={k:sh.get_strv(k) for k in KEYS}
+    meta=dict(format=1,roots={k:str(v) for k,v in BASE.items()},when=time.time(),reason=reason,
+              settings=settings,lists=lists,files={n:[digest(b),m] for n,(b,m) in items.items()})
+    return meta,items
+@contextmanager
+def lock():
+    VAULT.mkdir(mode=0o700,parents=True,exist_ok=True)
+    require(not VAULT.is_symlink() and VAULT.stat().st_uid==os.getuid(),'Unexpected snapshot folder')
+    VAULT.chmod(0o700)
+    fd=os.open(VAULT,os.O_DIRECTORY|os.O_RDONLY)
+    try:
+        fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB);yield
+    finally:os.close(fd)
+def points():return sorted(VAULT.glob('*.hxr'),reverse=True)
+def load(p):
+    require(p.parent==VAULT and not p.is_symlink() and p.stat().st_uid==os.getuid(),'Invalid restore point')
+    with zipfile.ZipFile(p) as z:
+        names=z.namelist()
+        require(len(names)==len(set(names)) and sum(i.file_size for i in z.infolist())<=LIMIT+4194304,'Unexpected archive size')
+        raw=z.read('snapshot.json')
+        require(digest(raw)==z.read('checksum').decode(),'Damaged manifest')
+        m=json.loads(raw)
+        require(m['format']==1 and m['roots']=={k:str(v) for k,v in BASE.items()},'Restore only on the original account')
+        require(set(names)==set(m['files'])|{'snapshot.json','checksum'},'Unexpected archive entries')
+        items={}
+        for n,(sha,mode) in m['files'].items():
+            path(n);b=z.read(n)
+            require(digest(b)==sha and 0<=mode<=511,'Damaged file '+n)
+            if n.endswith('/gtk.css'):require(css(b)==b,'Invalid style section')
+            items[n]=(b,mode)
+        return m,items
+def save(point):
+    m,items=point
+    raw=json.dumps(m,sort_keys=True).encode()
+    p=VAULT/(time.strftime('%Y%m%d-%H%M%S')+'-'+str(time.time_ns())[-9:]+'-'+m['reason']+'.hxr')
+    with tempfile.NamedTemporaryFile(dir=VAULT,delete=False) as f:temp=Path(f.name)
+    try:
+        with zipfile.ZipFile(temp,'w',zipfile.ZIP_DEFLATED,compresslevel=2) as z:
+            z.writestr('snapshot.json',raw);z.writestr('checksum',digest(raw))
+            for name,(data,mode) in items.items():z.writestr(name,data)
+        with temp.open('rb') as f:os.fsync(f.fileno())
+        load(temp);os.replace(temp,p)
+        return p
+    finally:temp.unlink(missing_ok=True)
+def backup(reason='Manual'):
+    with lock():
+        point=capture(reason)
+        require(any(n.endswith('/extension.js') for n in point[1]),'No HEXANE desktop extensions found for this account.')
+        return save(point)
+def plan_settings(m,items):
+    result=[]
+    for sid,values in m['settings'].items():
+        permitted=TERM if sid.startswith('terminal/') else SCHEMAS.get(sid)
+        require(permitted,'Unknown settings group')
+        s=schema(sid,items)
+        require(s is not None,'Missing schema '+sid)
+        for k,v in values.items():
+            require(k in permitted.split() and s.props.settings_schema.has_key(k),'Unknown key '+k)
+            old=s.get_user_value(k)
+            if value(s,k)==v:continue
+            key=s.props.settings_schema.get_key(k)
+            new=None if v is None else GLib.Variant(s.get_value(k).get_type_string(),v)
+            require(s.is_writable(k) and (new is None or key.range_check(new)),'Cannot restore '+k)
+            result.append((s,k,old,new))
+    sh=schema(SHELL,items)
+    for k in KEYS:
+        original=list(sh.get_strv(k))
+        target=[a for a in m['lists'][k] if a in IDS]
+        new=[a for a in original if a not in IDS]
+        for i,a in enumerate(m['lists'][k]):
+            if a in target and a not in new:new.insert(i,a)
+        if new!=original:
+            require(sh.is_writable(k),'Extension preferences locked')
+            result.append((sh,k,sh.get_user_value(k),GLib.Variant('as',new)))
+    return result
+def setpref(s,k,v):
+    if v is None:s.reset(k)
+    else:require(s.set_value(k,v),'Cannot write '+k)
+def restore(p):
+    with lock():
+        m,items=load(p)
+        prefs=plan_settings(m,items)
+        prior=capture('BeforeRestore')
+        before=prior[1];changes=[]
+        for n in sorted(set(before)|set(items)):
+            if before.get(n)==items.get(n):continue
+            target=path(n)
+            prev,mode=before.get(n,(None,0o600))
+            data,bits=items.get(n,(None,0o600))
+            actual=read(target)
+            if n.endswith('/gtk.css'):
+                require(css(actual)==prev,'Style changed during recovery')
+                data=(actual.replace(prev,data or b'',1) if prev else (actual or b'')+b'\n'+data)
+                if actual is not None:mode=bits=stat.S_IMODE(target.stat().st_mode)&0o777
+            else:require(actual==prev,'File changed during recovery '+n)
+            changes.append((target,actual,mode,data,bits))
+        if not changes and not prefs:return 'Already matches this restore point.'
+        safe=save(prior)
+        done=[];written=[]
+        try:
+            for target,old,mode,data,bits in changes:
+                require(read(target)==old,'Concurrent change to '+target.name)
+                put(target,data,bits);done.append((target,old,mode))
+                require(read(target)==data,'Write verification failed')
+            for s,k,old,v in prefs:
+                written.append((s,k,old));setpref(s,k,v)
+            Gio.Settings.sync()
+            for s,k,old,v in prefs:
+                require(value(s,k)==(v.unpack() if v is not None else None),'Preference verification failed for '+k)
+        except BaseException as e:
+            failures=[]
+            for a in reversed(done):
+                try:put(*a)
+                except Exception as err:failures.append(str(err))
+            for a in reversed(written):
+                try:setpref(*a)
+                except Exception as err:failures.append(str(err))
+            Gio.Settings.sync()
+            if failures:raise RuntimeError('Incomplete rollback. Keep '+safe.name+' and check '+str(failures)) from e
+            raise
+        return 'Restored. Sign out and back in once. Previous setup saved as '+safe.name
+def install():
+    source=Path(__file__).resolve().read_bytes()
+    require(not APP.parent.is_symlink() and not ENTRY.parent.is_symlink(),'Unexpected launcher folder')
+    for p,tag in [(APP,b'HEXANE Recovery'),(ENTRY,b'Name=HEXANE Recovery')]:
+        b=read(p)
+        require(b is None or tag in b,'Existing unrelated launcher at '+str(p))
+    dest=str(APP)
+    require(not any(c in dest for c in '\n\r"\\$`'),'Unsupported path')
+    desktop='[Desktop Entry]\nType=Application\nName=HEXANE Recovery\nComment=Save and restore the Lunar desktop\nIcon=drive-harddisk-symbolic\nCategories=Settings;Utility;\nTerminal=false\nExec=/usr/bin/python3 -I "'+dest.replace('%','%%')+'" --gui\n'
+    p=backup('Initial')
+    put(APP,source,0o700);put(ENTRY,desktop.encode(),0o644)
+    print('HEXANE Recovery installed. Verified restore point saved at',p)
+    print('Open HEXANE Recovery from the app menu. No sign-out needed.')
+def gui():
+    import gi,threading
+    gi.require_version('Gtk','3.0')
+    from gi.repository import Gtk,Gdk
+    w=Gtk.Window(title='HEXANE Recovery')
+    w.set_default_size(670,450)
+    w.set_position(Gtk.WindowPosition.CENTER)
+    css=Gtk.CssProvider()
+    css.load_from_data(b"""
+    window {background:#10141d;color:#edf3ff;}
+    #title {font-size:25px;font-weight:bold;}
+    #brand {font-size:12px;letter-spacing:2px;color:#accafe;font-weight:bold;}
+    #sub {color:#b5c1d5;}
+    #card {background:#1b2331;border-radius:18px;padding:18px;}
+    #status {color:#c6dcff;}
+    window button {background:#283447;color:#ebf2ff;border:1px solid #354256;border-radius:11px;padding:8px 13px;box-shadow:none;text-shadow:none;}
+    window button:hover {background:#364965;}
+    window button:disabled {color:#96a0b0;}
+    #save {background:#bed7ff;color:#101d35;border:0;font-weight:bold;}
+    """)
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    def row(vertical=False,gap=10):return Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL,spacing=gap)
+    def add(parent,c,expand=False):parent.pack_start(c,expand,True,0);return c
+    def label(parent,t,name='sub'):
+        l=add(parent,Gtk.Label(label=t,xalign=0));l.set_name(name);l.set_line_wrap(True);l.set_max_width_chars(74);return l
+    body=row(True,12);body.set_border_width(26);w.add(body)
+    label(body,'HEXANE    /    LUNAR','brand');label(body,'Desktop recovery','title')
+    label(body,'Save desktop extensions, effects, wallpaper settings and Quick Settings. Restore points stay on this laptop.')
+    card=add(body,row(True,12));card.set_name('card')
+    label(card,'RESTORE POINT','brand')
+    select=add(card,Gtk.ComboBoxText())
+    actions=add(card,row())
+    def button(parent,t,func):
+        btn=add(parent,Gtk.Button(label=t));btn.connect('clicked',lambda *_:func());return btn
+    saveBtn=button(actions,'Back up now',lambda:job('save'));saveBtn.set_name('save')
+    check=button(actions,'Verify',lambda:job('check'))
+    recover=button(actions,'Restore…',lambda:job('restore'))
+    button(actions,'Open folder',lambda:Gio.AppInfo.launch_default_for_uri(VAULT.as_uri(),None))
+    status=label(body,'Select a restore point to verify it or restore your desktop.','status');status.set_selectable(True)
+    label(body,'Close HEXANE Settings before restoring. Recovery saves your current setup first. Sign out only after a restore.')
+    def refresh():
+        select.remove_all()
+        for p in points():
+            title=p.stem.split('-')[-1].replace('BeforeRestore','Before restore')
+            stamp=time.strftime('%d %b %Y   %H:%M:%S',time.localtime(p.stat().st_mtime))
+            select.append(p.name,f'{stamp}     ·     {title}     ·     {p.stat().st_size/1048576:.1f} MiB')
+        select.set_active(0)
+        check.set_sensitive(bool(select.get_active_id()));recover.set_sensitive(bool(select.get_active_id()))
+    def job(kind):
+        p=VAULT/(select.get_active_id() or '')
+        if kind=='restore':
+            d=Gtk.MessageDialog(transient_for=w,modal=True,message_type=Gtk.MessageType.QUESTION,buttons=Gtk.ButtonsType.CANCEL,text='Restore this desktop setup?')
+            d.format_secondary_text(select.get_active_text()+'\n\nThis replaces the managed HEXANE files and preferences, including extensions added since this point. A new backup is made first.')
+            d.add_button('Restore',Gtk.ResponseType.OK)
+            ok=d.run()==Gtk.ResponseType.OK;d.destroy()
+            if not ok:return
+        card.set_sensitive(False);status.set_text('Working…')
+        def finish(msg):
+            card.set_sensitive(True)
+            if kind!='check':refresh()
+            status.set_text(msg);return False
+        def work():
+            try:
+                if kind=='save':backup();msg='Saved and verified a new restore point.'
+                elif kind=='restore':msg=restore(p)
+                else:msg='Verified all '+str(len(load(p)[1]))+' files in the selected restore point.'
+            except Exception as e:msg='Recovery stopped. '+str(e)
+            GLib.idle_add(finish,msg)
+        threading.Thread(target=work).start()
+    w.connect('delete-event',lambda *_:not card.get_sensitive())
+    w.connect('destroy',lambda *_:Gtk.main_quit())
+    refresh();w.show_all();Gtk.main()
+def main(args):
+    require(os.getuid()!=0,'Run as your normal desktop user without sudo.')
+    os.umask(0o077)
+    if not args:install()
+    elif args==['--gui']:gui()
+    elif args==['--backup']:print('Verified',backup())
+    elif args==['--list']:
+        for p in points():print(p.name)
+    elif len(args)==2 and args[0] in ('--verify','--restore'):
+        point=next((p for p in points() if p.name==args[1]),None)
+        require(point is not None,'Select an exact name from --list.')
+        if args[0]=='--restore':print(restore(point))
+        else:print('Verified',len(load(point)[1]),'files.')
+    else:raise ValueError('Options: --gui, --backup, --list, --verify NAME, --restore NAME')
+if __name__=='__main__':
+    try:main(sys.argv[1:])
+    except Exception as e:sys.exit('Recovery: '+str(e))

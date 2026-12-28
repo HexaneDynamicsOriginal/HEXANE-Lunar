@@ -1,0 +1,23 @@
+<schemalist><schema id="org.gnome.shell.extensions.hexane-orbit" path="/org/gnome/shell/extensions/hexane-orbit/">
+<key name="preview" type="s"><default>''</default></key>
+<key name="active" type="b"><default>true</default></key>
+<key name="filter" type="b"><default>true</default></key>
+<key name="volume" type="b"><default>true</default></key>
+<key name="brightness" type="b"><default>true</default></key>
+<key name="microphone" type="b"><default>true</default></key>
+<key name="caps" type="b"><default>true</default></key>
+<key name="bluetooth" type="b"><default>true</default></key>
+<key name="synapse" type="b"><default>true</default></key>
+<key name="transfers" type="b"><default>true</default></key>
+<key name="study" type="b"><default>true</default></key>
+<key name="player" type="b"><default>true</default></key>
+<key name="announce" type="b"><default>true</default></key>
+<key name="phone-low" type="b"><default>true</default></key>
+<key name="frost" type="b"><default>true</default></key>
+<key name="reveal" type="b"><default>true</default></key>
+<key name="spaces" type="b"><default>false</default></key>
+<key name="tones" type="b"><default>false</default></key>
+<key name="dashboard" type="b"><default>true</default></key>
+<key name="seekbar" type="b"><default>true</default></key>
+<key name="eta" type="b"><default>true</default></key>
+</schema></schemalist>

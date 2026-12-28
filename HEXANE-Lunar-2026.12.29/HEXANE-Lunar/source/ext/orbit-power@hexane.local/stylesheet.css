@@ -1,0 +1,57 @@
+.hx-orbit-back { background-color: #050608; border: 1px solid rgba(242,247,255,0.17); border-radius: 26px; }
+.hx-orbit-content { spacing: 11px; padding: 0 17px; }
+.hx-orbit-charge { font-size: 16px; font-weight: 700; color: white; }
+.hx-orbit-state { font-size: 14px; font-weight: 500; color: #e5e9ef; }
+
+.hx3-surface { background-color:rgba(9,12,20,.97); border:1px solid rgba(208,225,255,.27); border-radius:22px; box-shadow:0 6px 19px rgba(0,0,0,.29); }
+.hx3-pill { padding: 0 16px; color:#f2f6ff; border-radius:22px; }
+.hx3-pill:hover { background-color:rgba(184,212,255,.09); }
+.hx3-mini { spacing:12px; }
+.hx3-short { font-weight:600; font-size:14px; }
+.hx3-card { padding:12px 19px; spacing:12px; color:#f5f8ff; }
+.hx3-row { spacing:11px; }
+.hx3-words { spacing:3px; }
+.hx3-title { font-size:16px; font-weight:700; }
+.hx3-by { font-size:13px; color:#acb8ce; }
+.hx3-time { spacing:10px; }
+.hx3-track { background-color:#39404e; border-radius:3px; }
+.hx3-progress { background-color:#bedaff; border-radius:3px; }
+.hx3-stamp { color:#b9c7db; font-size:12px; }
+.hx3-keys { spacing:12px; }
+.hx3-key,.hx3-play { width:38px; height:38px; border-radius:21px; transition-duration:120ms; color:#edf4ff; }
+.hx3-key:hover { background-color:rgba(193,217,255,.18); }
+.hx3-play { background-color:#bad7ff; color:#101828; height:44px; width:44px; border-radius:22px; }
+.hx3-play:hover { background-color:#e0edff; }
+.hx3-seek { font-weight:600; font-size:13px; }
+
+.hx-menu .hx-orbit-frost .popup-menu-content, .hx-menu .hx-orbit-frost .quick-settings, .hx-menu .hx-orbit-frost.quick-settings {
+  background-color: rgba(13,20,33,0.82);
+  border: 1px solid rgba(203,224,255,0.29);
+  box-shadow: 0 9px 25px 0 rgba(0,0,0,0.32);
+}
+.hx-orbit-frost .quick-toggle:hover { box-shadow: inset 0 1px 3px rgba(216,233,255,0.21); }
+.hx-orbit-frost .hx-pulse { background-color: rgba(5,11,20,0.69); }
+
+.hx4-desk {
+    background-color:rgba(16,17,22,0.98); border:1px solid rgba(228,229,240,0.24);
+    border-radius:25px; box-shadow:0 8px 20px rgba(0,0,0,0.32); padding:16px 20px;
+    spacing:12px; color:#f3f4f7;
+}
+.hx4-row,.hx4-stats { spacing:8px; }
+.hx4-stats { background-color:#23242c; border-radius:14px; padding:12px 16px; }
+.hx4-stat { spacing:5px; }
+.hx4-head { font-weight:700; font-size:14px; color:#f1f2f6; }
+.hx4-micro { font-weight:600; font-size:11px; color:#b5b8c6; }
+.hx4-text { font-size:13px; color:#c6c9d4; }
+.hx4-val { font-weight:600; font-size:17px; }
+.hx4-time { font-weight:600; font-size:22px; }
+.hx4-button { padding:7px 11px; background-color:#30313a; font-size:13px; color:#eaecf2; border-radius:14px; }
+.hx4-button:hover,.hx4-button:focus { background-color:#d4d6e0; color:#111217; }
+.hx3-card .hx3-play,.hx3-card .hx3-progress { background-color:#d3d6e0; }
+.hx3-card .hx3-play:hover { background-color:#ffffff; }
+.hx3-card .hx3-key:hover { background-color:#34353d; }
+.hx3-card .hx3-row { spacing:8px; }
+.hx3-card .hx3-by { color:#b6b9c7; }
+.hx3-surface,.hx-orbit-back { background-color:rgba(13,14,18,0.97); border-color:rgba(217,220,231,0.24); }
+.hx3-keys .hx3-key:focus,.hx3-row .hx3-key:focus { background-color:#3b3d47; }
+.hx4-fill { background-color:#cfd5e3; border-radius:3px; }

@@ -1,0 +1,7 @@
+{
+    "uuid": "synapse-native@hexane.local",
+    "name": "Synapse Native",
+    "description": "Phone status, QuickDrop, clipboard and connection tools.",
+    "shell-version": ["45", "46", "47", "48"],
+    "version": 1
+}

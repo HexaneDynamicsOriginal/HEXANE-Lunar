@@ -1,0 +1,365 @@
+"""HEXANE Lunar • offline per-user desktop kit for Zorin 18 / GNOME 46.
+Use only your own trusted copies. A .pyz contains executable code.
+--pack makes a new private installer. --install targets a fresh account.
+--tidy archives loose .py files from Downloads. --untidy reverses the last batch.
+--check verifies the bundle. --undo rolls back this install.
+"""
+import sys,os,time,stat,zipfile,hashlib,json,subprocess,platform,shutil,fcntl,tempfile,re,base64
+from pathlib import Path as P
+from gi.repository import GLib,Gio
+HOME=P.home()
+D=P(GLib.get_user_data_dir());C=P(GLib.get_user_config_dir());S=P(GLib.get_user_state_dir())
+E=D/'gnome-shell/extensions';I=D/'icons/Hexane-Lunar';L=S/'hexane-lunar/selene-v1'
+B=S/'hexane-lunar-installer/rollback.json'
+T='zorin-taskbar@zorinos.com'
+V='@hexane.local'
+ORDER=[n+V for n in 'lunar hide-night-light-tile synapse-native study-shield-entry orbit-power lunar-popup-flow lunar-perseids lunar-tile-order lunar-clock-style moon-grey quick-colours lunar-motion'.split()]
+FIX={'settings':D/'hexane-settings/settings.py','prefs':C/'hexane-settings/lunar.json','profiles':C/'hexane-settings/profiles-v3.json','recovery':D/'hexane-recovery/recovery.py','css3':C/'gtk-3.0/gtk.css','css4':C/'gtk-4.0/gtk.css','launch':D/'applications/com.hexane.Settings.desktop','recover':D/'applications/com.hexane.Recovery.desktop'}
+SC={'lunar':'hexane-lunar','orbit-power':'hexane-orbit','lunar-motion':'hexane-lunar-motion','quick-colours':'hexane-quick-colours','task':'zorin-taskbar'}
+TASK='panel-position panel-positions panel-size panel-sizes panel-lengths panel-element-positions panel-element-positions-monitors-sync dot-style-focused dot-style-unfocused show-window-previews window-preview-size trans-use-custom-opacity trans-panel-opacity trans-use-dynamic-opacity'
+KEY={'task':TASK.split(),'interface':'cursor-theme enable-animations color-scheme'.split(),'shell':['enabled-extensions','disabled-extensions']}
+PAT=re.compile(rb'/\* Hexane Lunar v1 - start \*/.*?/\* Hexane Lunar v1 - end \*/|/\* HEXANE Moon Grey start \*/.*?/\* HEXANE Moon Grey end \*/',re.S)
+def need(ok,msg):
+    if not ok:raise ValueError(msg)
+def sha(b):return hashlib.sha256(b).hexdigest() if b is not None else None
+def path(n):
+    if n in FIX:return FIX[n]
+    parts=n.split('/')
+    need(all(re.fullmatch('[a-zA-Z0-9_.@+-]+',x) and x not in ('.','..') for x in parts),'Invalid name '+n)
+    if parts[0]=='ext' and len(parts)>=3 and parts[1] in ORDER:return E.joinpath(*parts[1:])
+    if n.startswith('icons/'):return I.joinpath(*parts[1:])
+    if n in ['selene/render','selene/moon.c','selene/relief']:return L/parts[-1]
+    raise ValueError('Unknown component '+n)
+def guard(p):
+    need(not any(x.is_symlink() for x in (p,*p.parents)),'Link preserved at '+str(p))
+    x=p
+    while not x.exists():x=x.parent
+    need(x.stat().st_uid==os.getuid(),'Not owned by this account: '+str(x))
+def read(p):
+    guard(p)
+    if not p.exists():return None
+    need(p.is_file() and p.stat().st_size<=64000000,'Unexpected file '+str(p))
+    return p.read_bytes()
+def write(p,v):
+    guard(p)
+    if v is None:p.unlink(missing_ok=True);return
+    p.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
+    with tempfile.NamedTemporaryFile(dir=p.parent,delete=False) as f:
+        tmp=P(f.name)
+        try:
+            f.write(v);f.flush();os.fsync(f.fileno());f.close()
+            tmp.chmod((p.stat().st_mode&0o777) if p.exists() else (0o700 if p==L/'render' else 0o600))
+            os.replace(tmp,p)
+        finally:tmp.unlink(missing_ok=True)
+def ids(files):return [u for u in ORDER if 'ext/'+u+'/metadata.json' in files]
+def validate(files,config):
+    present=ids(files)
+    need('lunar'+V in present and all(k in files for k in ['settings','prefs']),'Missing core Lunar components.')
+    need(set(config['enabled'])<=set(present),'Unrecognised extension list.')
+    for u in present:
+        pre='ext/'+u+'/'
+        meta=json.loads(files[pre+'metadata.json'])
+        need(meta['uuid']==u and '46' in meta['shell-version'] and pre+'extension.js' in files,'Incompatible extension '+u)
+    for n,v in files.items():
+        if n=='NOTICE':continue
+        path(n)
+        if n in ['settings','recovery'] or n.endswith('.py'):compile(v,n,'exec')
+        if n in ('prefs','profiles'):need(isinstance(json.loads(v),dict),'Invalid '+n)
+        if n.startswith('css'):need(not PAT.sub(b'',v).strip(),'Unrelated GTK rules in bundle.')
+    if json.loads(files['prefs']).get('moon') and b'def selene(' in files.get('ext/lunar'+V+'/studio.py',b''):
+        need('selene/render' in files and 'selene/relief' in files,'Missing lunar terrain.')
+def load(p):
+    with zipfile.ZipFile(p) as z:
+        names=z.namelist()
+        need(len(names)==len(set(names)) and sum(x.file_size for x in z.infolist())<128*1024**2,'Invalid package size.')
+        info=json.loads(z.read('manifest.json'));main=z.read('__main__.py')
+        need(info['format']==1 and sha(main)==info['program'] and set(names)=={'manifest.json','__main__.py'}|set(info['files']),'Installer file list mismatch.')
+        files={n:z.read(n) for n in info['files']}
+        for n,b in files.items():need(sha(b)==info['files'][n],'Damaged file '+n)
+    validate(files,info['config'])
+    return main,files,info
+def bundle(dest,main,files,config,label):
+    validate(files,config)
+    info=dict(format=1,program=sha(main),version=time.strftime('%Y.%m.%d-%H%M%S')+' '+label,files={n:sha(v) for n,v in files.items()},config=config)
+    dest.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=dest.parent,delete=False) as f:tmp=P(f.name)
+    try:
+        with zipfile.ZipFile(tmp,'w',zipfile.ZIP_DEFLATED,compresslevel=4) as z:
+            z.writestr('__main__.py',main);z.writestr('manifest.json',json.dumps(info,indent=2))
+            for k,v in files.items():z.writestr(k,v)
+        load(tmp)
+        with tmp.open('rb') as f:os.fsync(f.fileno())
+        os.link(tmp,dest)
+    finally:tmp.unlink(missing_ok=True)
+    print('Verified',len(files),'files and',len(ids(files)),'extensions.');print(dest)
+def schema(n,folder=None):
+    src=Gio.SettingsSchemaSource.get_default()
+    if n in SC:
+        ident='org.gnome.shell.extensions.'+SC[n]
+        if n=='task':
+            folder=next((P(d)/'gnome-shell/extensions'/T/'schemas' for d in [D,*GLib.get_system_data_dirs()] if (P(d)/'gnome-shell/extensions'/T/'schemas/gschemas.compiled').is_file()),None)
+        elif not folder:folder=E/(n+V)/'schemas'
+        if folder and (folder/'gschemas.compiled').is_file():src=Gio.SettingsSchemaSource.new_from_directory(str(folder),src,False)
+    else:ident={'shell':'org.gnome.shell','interface':'org.gnome.desktop.interface','background':'org.gnome.desktop.background','screen':'org.gnome.desktop.screensaver'}[n]
+    obj=src.lookup(ident,True)
+    need(obj is not None,'Missing settings schema '+ident)
+    return Gio.Settings.new_full(obj,None,None)
+def compile_schemas(files):
+    objects={}
+    for name,short in SC.items():
+        if name=='task' or name+V not in ids(files):continue
+        pre='ext/'+name+V+'/schemas/'
+        with tempfile.TemporaryDirectory() as tmp:
+            for k,v in list(files.items()):
+                if k.startswith(pre) and k.endswith('.gschema.xml'):(P(tmp)/P(k).name).write_bytes(v)
+            subprocess.run(['/usr/bin/glib-compile-schemas','--strict',tmp],check=True)
+            objects[name]=schema(name,P(tmp))
+            files[pre+'gschemas.compiled']=(P(tmp)/'gschemas.compiled').read_bytes()
+    return objects
+def pack(main,base):
+    need(FIX['settings'].is_file() and (E/('lunar'+V)/'extension.js').is_file(),'No installed Lunar desktop found.')
+    files={'NOTICE':base.get('NOTICE',b'Lunar')}
+    for n in ('prefs','settings','profiles','recovery','selene/render','selene/relief','selene/moon.c','css3','css4'):
+        b=read(path(n))
+        if b is None:continue
+        if n.startswith('css'):
+            b=b'\n'.join(PAT.findall(b))
+            if not b:continue
+        files[n]=b
+    for root,prefix in [(I,'icons/')]+[(E/u,'ext/'+u+'/') for u in ORDER]:
+        guard(root)
+        if not root.exists():continue
+        for p in root.rglob('*'):
+            if '__pycache__' in p.parts:continue
+            guard(p)
+            if p.is_dir():continue
+            rel=p.relative_to(root).as_posix()
+            if root==I:
+                if not (rel=='index.theme' or rel.startswith('cursors/')):continue
+            elif not (rel=='metadata.json' or rel.endswith(('.gschema.xml','.js','.css','.py','.svg','.wav','.png'))):continue
+            files[prefix+rel]=read(p)
+    shell=schema('shell')
+    defaults={}
+    for name in ['interface',*SC]:
+        if name not in KEY and name+V not in ids(files):continue
+        s=schema(name);keys=s.props.settings_schema.list_keys()
+        defaults[name]={k:s.get_value(k).unpack() for k in KEY.get(name,keys) if k in keys and k!='preview'}
+    if defaults['interface'].get('cursor-theme')!='Hexane-Lunar':defaults['interface'].pop('cursor-theme',None)
+    active=[u for u in shell.get_strv('enabled-extensions') if u in ids(files) and u not in shell.get_strv('disabled-extensions')]
+    need('lunar'+V in active,'Lunar is disabled. Enable it before packing.')
+    compile_schemas(files.copy())
+    dest=HOME/'Lunar-Backups'/time.strftime('Lunar-%Y%m%d-%H%M%S.pyz')
+    guard(dest)
+    bundle(dest,main,files,dict(enabled=active,prefs=defaults),'Personal')
+    print('Private installer. Keep another copy off this drive. Desktop unchanged.')
+def launcher(key):
+    title,icon,flag=('Settings','preferences-system-symbolic','--open') if key=='settings' else ('Recovery','drive-harddisk-symbolic','--gui')
+    text=str(path(key))
+    need(not any(c in text for c in '\n\r"\\$`'),'Unsupported launcher path.')
+    return ('[Desktop Entry]\nType=Application\nName=HEXANE '+title+'\nIcon='+icon+'\nCategories=Settings;Utility;\nTerminal=false\nExec=/usr/bin/python3 -I "'+text.replace('%','%%')+'" '+flag+'\n').encode()
+def val(s,k):
+    v=s.get_user_value(k)
+    return None if v is None else v.print_(True)
+def variant(s,k,v):
+    if v is None:return None
+    t=s.get_value(k).get_type()
+    obj=GLib.Variant.parse(t,v,None,None)
+    need(s.props.settings_schema.get_key(k).range_check(obj),'Unsupported value for '+k)
+    return obj
+def assign(s,k,v):
+    if v is None:s.reset(k)
+    else:need(s.set_value(k,variant(s,k,v)),'Failed to set '+k)
+def transaction(changes,prefs):
+    written=[];applied=[]
+    try:
+        for p,b,c in changes:
+            need(read(p)==b,'File changed during installation: '+str(p))
+            write(p,c);written.append((p,b,c));need(read(p)==c,'Could not verify '+str(p))
+        for s,k,b,c in prefs:
+            need(val(s,k)==b,'Concurrent change to '+k)
+            applied.append((s,k,b,c));assign(s,k,c)
+        Gio.Settings.sync()
+        for s,k,b,c in prefs:need(val(s,k)==c,'Setting was not saved: '+k)
+    except BaseException:
+        bad=[]
+        for s,k,b,c in reversed(applied):
+            try:
+                if val(s,k)==c:assign(s,k,b)
+            except Exception:bad.append(k)
+        Gio.Settings.sync()
+        for p,b,c in reversed(written):
+            try:
+                if read(p)==c:write(p,b)
+                else:bad.append(str(p))
+            except Exception:bad.append(str(p))
+        if bad:raise RuntimeError('Incomplete rollback: '+str(bad)+'. Keep '+str(B))
+        raise
+def check_env():
+    need(platform.machine()=='x86_64','Requires x86-64 Zorin.')
+    need(P('/usr/bin/gnome-shell').is_file() and re.search(r'\b46\.',subprocess.check_output(['/usr/bin/gnome-shell','--version'],text=True)),'Requires GNOME Shell 46 on Zorin 18.')
+    import gi,cairo
+    gi.require_version('Gtk','3.0')
+    from gi.repository import Gtk,GdkPixbuf
+    need(not schema('shell').get_boolean('disable-user-extensions'),'User extensions are globally disabled.')
+    schema('task')
+def install(files,config,version):
+    need(not read(B),'Existing installer record. Use --undo before reinstalling.')
+    need(not read(S/'hexane-lunar/studio-v2.json'),'Existing Lunar appearance state. Preserved.')
+    for u in ids(files):
+        folder=E/u;guard(folder)
+        if folder.exists():need(not any(x.is_file() or x.is_symlink() for x in folder.rglob('*')),'Existing extension preserved: '+u)
+    if 'icons/index.theme' in files and I.exists():need(not any(x.is_file() for x in I.rglob('*')),'Existing cursor theme preserved.')
+    objects=compile_schemas(files)
+    for name in KEY:objects[name]=schema(name)
+    files.pop('NOTICE',None)
+    files['launch']=launcher('settings')
+    if 'recovery' in files:files['recover']=launcher('recovery')
+    changes=[];records={}
+    for n,c in files.items():
+        p=path(n);b=read(p)
+        if n.startswith('css'):
+            need(not PAT.search(b or b'') and len(b or b'')<2000000,'Existing GTK customisations preserved.')
+            c=(b or b'')+b'\n'+c+b'\n'
+        elif b==c:continue
+        elif b is not None:raise ValueError('Existing file preserved: '+str(p))
+        changes.append((p,b,c));records[n]=[None if b is None else base64.b64encode(b).decode(),sha(c)]
+    prefs=[];history=[]
+    settings=config['prefs']
+    shell=objects['shell'];enabled=config['enabled']
+    need(T in shell.get_strv('enabled-extensions') and T not in shell.get_strv('disabled-extensions'),'Select a Zorin desktop layout with Zorin Taskbar first.')
+    settings['shell']={k:[u for u in shell.get_strv(k) if u not in ids(files)]+(enabled if k=='enabled-extensions' else []) for k in ['disabled-extensions','enabled-extensions']}
+    for name,vals in settings.items():
+        s=objects[name]
+        for k,v in vals.items():
+            need(k!='preview' and (name not in KEY or k in KEY[name]),'Unexpected setting '+k)
+            if not s.props.settings_schema.has_key(k):continue
+            if k=='palette':v=tuple(v)
+            if s.get_value(k).unpack()==v:continue
+            new=GLib.Variant(s.get_value(k).get_type_string(),v).print_(True)
+            variant(s,k,new);need(s.is_writable(k),'Locked preference '+k)
+            old=val(s,k);history.append([name,k,old,new]);prefs.append((s,k,old,new))
+    info=dict(version=version,files=records,settings=history,roots=[str(p) for p in (C,D,S)],extensions=ids(files))
+    need(shutil.disk_usage(HOME).free>128*1024**2,'Free 128 MiB first.')
+    transaction([(B,None,json.dumps(info).encode())]+changes,prefs)
+    print('Installed',version,'·',len(enabled),'extensions enabled. Sign out and back in once.')
+def undo():
+    need(not (C/'systemd/user/hexane-pulse-stats.service').exists(),'Stop tracking under HEXANE Settings → PULSE → Stats for Nerds before removing Lunar.')
+    raw=read(B);need(raw,'No installation by this kit found.')
+    m=json.loads(raw);need(m['roots']==[str(p) for p in (C,D,S)],'Different install location.')
+    prefs=[];changes=[]
+    for name,k,old,current in reversed(m['settings']):
+        s=schema(name);live=val(s,k)
+        if name=='shell' and live!=current:
+            other=[u for u in s.get_strv(k) if u not in m['extensions']]
+            orig=variant(s,k,old)
+            orig=orig.unpack() if orig is not None else s.get_default_value(k).unpack()
+            old=GLib.Variant('as',other+[u for u in orig if u in m['extensions']]).print_(True)
+        elif live!=current:continue
+        prefs.append((s,k,live,old))
+    marker=S/'hexane-lunar/studio-v2.json';state=read(marker)
+    if state:
+        groups={'org.gnome.desktop.background':'background','org.gnome.desktop.screensaver':'screen','org.gnome.desktop.interface':'interface'}
+        for tag,(before,after) in json.loads(state).items():
+            group,key=tag.split('/')
+            if group not in groups or key not in ('picture-uri','picture-uri-dark','font-name','accent-color'):continue
+            obj=schema(groups[group])
+            if obj.props.settings_schema.has_key(key) and obj.get_string(key)==after:
+                prefs.append((obj,key,val(obj,key),None if before is None else GLib.Variant('s',before).print_(True)))
+        changes.append((marker,state,None))
+    for n,(before,expected) in m['files'].items():
+        p=path(n);b=read(p)
+        if b is None:continue
+        if sha(b)!=expected:
+            if n in ('prefs','profiles'):print('Keeping edited preferences:',p);continue
+            raise ValueError('Edited file preserved. Undo stopped before changes: '+str(p))
+        changes.append((p,b,None if before is None else base64.b64decode(before)))
+    need(all(s.is_writable(k) for s,k,_,_ in prefs),'A preference is locked.')
+    # Reverse settings before removing extension files.
+    transaction([],prefs)
+    try:transaction(changes+[(B,raw,None)],[])
+    except BaseException:
+        transaction([],[(s,k,c,b) for s,k,b,c in reversed(prefs)]);raise
+    for folder in [*(E/u for u in m['extensions']),I,L]:
+        if not folder.exists():continue
+        for child in [*sorted(folder.rglob('*'),reverse=True),folder]:
+            if child.is_dir() and not child.is_symlink():
+                try:child.rmdir()
+                except OSError:pass
+    print('Restored prior settings. Generated images, caches and personal profiles are retained. Sign out and back in once.')
+def tidy(undo=False):
+    folder=HOME/'Downloads'
+    guard(folder)
+    need(folder.is_dir(),'No Downloads folder found.')
+    archive=folder/'Python Archive';guard(archive)
+    def eligible(p):
+        return not p.name.startswith('.') and p.suffix.lower()=='.py' and not p.is_symlink() and p.is_file() and p.stat().st_uid==os.getuid()
+    if undo:
+        batches=sorted((p for p in archive.glob('Lunar-*') if not p.is_symlink() and p.is_dir() and re.fullmatch(r'Lunar-\d{8}-\d{6}-\d+',p.name) and (p/'.batch').is_file()),reverse=True)
+        need(batches,'No Downloads cleanup to undo.')
+        batch=batches[0];guard(batch)
+        names=json.loads(read(batch/'.batch'))
+        need(type(names)==list and all(type(n)==str and P(n).name==n for n in names),'Invalid file list.')
+        todo=[batch/n for n in names if eligible(batch/n)]
+        target=folder
+    else:
+        # Preserve scripts explicitly used by local launchers and user services.
+        refs=[]
+        for parent,pattern in [(C/'autostart','*.desktop'),(D/'applications','*.desktop'),(C/'systemd/user','*.service'),(D/'systemd/user','*.service')]:
+            for f in parent.glob(pattern):
+                if not f.is_symlink() and f.is_file() and f.stat().st_size<256000:
+                    refs.append(f.read_text(errors='replace'))
+        todo=[]
+        for p in folder.iterdir():
+            if eligible(p):
+                if any(p.name in line for line in refs):print('Kept referenced script:',p.name)
+                else:todo.append(p)
+        if not todo:print('No loose Python scripts to move.');return
+        batch=archive/(time.strftime('Lunar-%Y%m%d-%H%M%S-')+str(time.time_ns()%1000000000).zfill(9))
+        batch.mkdir(parents=True,mode=0o700)
+        write(batch/'.batch',json.dumps([p.name for p in todo]).encode())
+        target=batch
+    count=0;issues=0
+    for src in todo:
+        dst=target/src.name
+        try:
+            # Link first so a same-name destination can never be overwritten.
+            os.link(src,dst,follow_symlinks=False)
+            if not eligible(src) or not os.path.samestat(src.lstat(),dst.lstat()):raise OSError('File changed')
+            src.unlink();count+=1
+        except OSError as e:
+            issues+=1;print('Kept',src.name,str(e))
+    if undo and not issues:
+        (batch/'.batch').unlink()
+        try:batch.rmdir()
+        except OSError:pass
+    print('Restored' if undo else 'Archived',count,'scripts in',target)
+
+def run():
+    need(os.getuid()!=0,'Run as your desktop user without sudo.')
+    args=sys.argv[1:]
+    if args in ([],['-h'],['--help']):print(__doc__);return
+    if args in (['--tidy'],['--untidy']):tidy(args==['--untidy']);return
+    clean='--tidy' in args
+    if clean:
+        need(args==['--pack','--tidy'],'Use --pack --tidy or --tidy alone.');args=['--pack']
+    need(args in ([],['--check'],['--pack'],['--install'],['--undo'],['--list']),'Use --help for options.')
+    main,files,info=load(P(sys.argv[0]))
+    print('Lunar ·',info['version'])
+    if args==['--list']:print('\n'.join(sorted(files)));return
+    fd=os.open(HOME,os.O_RDONLY|os.O_DIRECTORY)
+    try:
+        fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        if args==['--undo']:undo();return
+        if args==['--pack']:
+            pack(main,files)
+            if clean:tidy()
+            return
+        check_env()
+        if args==['--check']:
+            compile_schemas(files)
+            print('Package verified ·',len(files),'files. GNOME and schema checks passed.');return
+        install(files,info['config'],info['version'])
+    finally:os.close(fd)
+if __name__=='__main__':
+    try:run()
+    except Exception as e:sys.exit('Lunar · '+str(e))

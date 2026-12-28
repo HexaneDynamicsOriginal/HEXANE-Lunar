@@ -1,0 +1,11 @@
+<schemalist>
+  <schema id="org.gnome.shell.extensions.hexane-lunar" path="/org/gnome/shell/extensions/hexane-lunar/">
+    <key name="hexane-search" type="as"><default>['&lt;Super&gt;slash']</default></key>
+    <key name="hexane-drop" type="as"><default>['&lt;Super&gt;&lt;Shift&gt;d']</default></key>
+    <key name="weather" type="b"><default>true</default></key>
+    <key name="panel" type="b"><default>true</default></key>
+    <key name="media" type="b"><default>true</default></key>
+    <key name="blur" type="b"><default>true</default></key>
+    <key name="drop" type="b"><default>true</default></key>
+  </schema>
+</schemalist>
