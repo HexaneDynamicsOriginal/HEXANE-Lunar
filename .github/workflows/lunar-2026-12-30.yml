@@ -49,6 +49,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          export GH_REPO="$GITHUB_REPOSITORY"
           tag=v2026.12.30.1
           if gh release view "$tag" >/dev/null 2>&1; then exit 0; fi
           sha256sum Lunar-Installer.pyz source/Hexane-Pulse-Apex.pyz optional/hexane-sentinel-2.py | sed 's|  source/|  |;s|  optional/|  |' > SHA256SUMS
