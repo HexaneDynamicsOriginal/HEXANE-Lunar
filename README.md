@@ -50,6 +50,15 @@ If you selected Lunar desktop, run the following in Terminal. Expect 11 active H
 gnome-extensions list --active | grep -F '@hexane.local'
 ```
 
+## Troubleshooting: taskbar display issues
+
+If the taskbar looks incorrect (overlapping islands, duplicated clock or a visible background strip), open **HEXANE Settings → Taskbar** and note the current **Island height**.
+
+1. Change Island height to a different value and click **Apply** if prompted.
+2. Change it back to your preferred height and click **Apply** again if prompted.
+
+This one-time adjustment refreshes the taskbar layout. The fix persists across restarts; no reinstall is needed.
+
 ## Reopen Setup or undo changes
 
 If you used the download commands above, reopen the same installer with this command.
