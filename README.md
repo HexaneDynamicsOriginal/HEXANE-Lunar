@@ -1,10 +1,32 @@
 # HEXANE Lunar
 
-**2026.12.30.1** • Zorin OS 18 on x86-64 • GNOME Shell 46
+**2026.12.30.2** • Zorin OS 18 on x86-64 • GNOME Shell 46
 
 Lunar adds a moon-phase wallpaper, floating taskbar, desktop clock and media controls, Moon Grey styling, Orbit 4 notifications, animation controls and configurable Quick Settings. HEXANE Settings 3 includes PULSE Pro and Stats for Nerds. HEXANE Recovery is bundled.
 
-## Start here
+## Graphical setup
+
+[Download Lunar-Setup.pyz](https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/releases/download/v2026.12.30.2/Lunar-Setup.pyz) · [SHA256SUMS](https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/releases/download/v2026.12.30.2/SHA256SUMS)
+
+Save the setup file in Downloads. Run this in Terminal as your desktop user, without sudo.
+
+```bash
+/usr/bin/python3 -I ~/Downloads/Lunar-Setup.pyz
+```
+
+![Lunar Setup component picker](setup/preview.png)
+
+Start from a Zorin 18 desktop layout with Zorin Taskbar enabled. Back up your work and close companion apps. Existing files are preserved and the corresponding options are disabled. Review the selection and package list before clicking Install. System package installation may ask for administrator authentication. An internet connection is required for missing packages, Python environments and voice models. Sign out and back in once when prompted.
+
+- Preselected on a fresh desktop: Lunar, PULSE Apex, Synapse Desktop, Sentinel and JARVIS. Synapse starts a per-user service. Gemini chat needs your own key. [Pair your phone separately](https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/releases/tag/synapse-v1.0-rc1).
+- Optional: JARVIS voice, Study Shield and Focus YouTube. [Study Shield](apps/Study-Shield/) installs a privileged service. Enforcement starts off. Activating it can terminate apps with unsaved work and impose a system-wide Brave policy.
+- Focus YouTube extracts to ~/.local/share/hexane-focus-youtube by default. Choose Load unpacked in your browser. Android apps and browser permissions are handled on their respective platforms.
+
+**Undo last install** reverses the most recent batch from this exact setup file. Keep it. Turn off Study Shield, restore any Sentinel policies, stop PULSE tracking, close apps and remove manually loaded browser extensions first. Undo retains system packages, downloads, user data and hidden .hexane-rollback- archives alongside retired paths. If installation stops, completed steps stay installed. Reopen the same file to retry missing components or undo. If you installed other components later, undo those first.
+
+Use `python3 -I Lunar-Setup.pyz --check` to verify offline. Rebuild with `python3 tools/build_setup.py` after building the core, then run `python3 tools/test_setup.py`. The suite wraps the unchanged 2026.12.30.1 core. The remaining instructions apply to the standalone core installer.
+
+## Standalone desktop installer
 
 [Download Lunar-Installer.pyz](https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/raw/refs/heads/main/Lunar-Installer.pyz) · [Checksums](SHA256SUMS) · [Companion apps and source](apps/) · [Synapse Android and Linux downloads](https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/releases/tag/synapse-v1.0-rc1)
 
