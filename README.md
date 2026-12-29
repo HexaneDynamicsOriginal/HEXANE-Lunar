@@ -10,6 +10,8 @@ For best results, open **Zorin Appearance → Layout** before installing Lunar. 
 
 <img src="screenshots/recommended-layout.webp" width="560" alt="Zorin Appearance showing the recommended app grid and centered bottom taskbar in the middle preview">
 
+**Important: Always use Dark Mode.** In Zorin Appearance, enable Dark Mode before installing Lunar and keep it enabled while using Lunar. Light Mode can cause visual glitches and is not currently supported.
+
 ## 2. Download, verify and launch Lunar Setup
 
 [Download Lunar-Setup.pyz](https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/releases/download/v2026.12.30.2/Lunar-Setup.pyz) · [SHA256SUMS](https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/releases/download/v2026.12.30.2/SHA256SUMS)
