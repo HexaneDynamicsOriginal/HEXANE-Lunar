@@ -2,19 +2,32 @@
 Use only your own trusted copies. A .pyz contains executable code.
 --pack makes a new private installer. --install targets a fresh account.
 --tidy archives loose .py files from Downloads. --untidy reverses the last batch.
---check verifies the bundle. --undo rolls back this install.
+--help shows this guide. --list verifies and lists the archive with Python alone.
+--check verifies the bundle and checks desktop prerequisites.
+--install applies Lunar. --undo rolls back this install.
+Desktop operations require PyGObject and a Zorin 18 GNOME 46 session.
 """
 import sys,os,time,stat,zipfile,hashlib,json,subprocess,platform,shutil,fcntl,tempfile,re,base64
 from pathlib import Path as P
-from gi.repository import GLib,Gio
-HOME=P.home()
-D=P(GLib.get_user_data_dir());C=P(GLib.get_user_config_dir());S=P(GLib.get_user_state_dir())
-E=D/'gnome-shell/extensions';I=D/'icons/Hexane-Lunar';L=S/'hexane-lunar/selene-v1'
-B=S/'hexane-lunar-installer/rollback.json'
+def init_desktop():
+    """Resolve user paths only for commands that need the desktop."""
+    global GLib, Gio, HOME, D, C, S, E, I, L, B
+    try:
+        from gi.repository import GLib, Gio
+    except (ImportError, ValueError) as exc:
+        raise RuntimeError(
+            'Requires PyGObject (python3-gi) and a Zorin 18 GNOME 46 session. '
+            'Try /usr/bin/python3 on Zorin. Use --list to inspect the archive offline.'
+        ) from exc
+    HOME=P.home()
+    D=P(GLib.get_user_data_dir());C=P(GLib.get_user_config_dir());S=P(GLib.get_user_state_dir())
+    E=D/'gnome-shell/extensions';I=D/'icons/Hexane-Lunar';L=S/'hexane-lunar/selene-v1'
+    B=S/'hexane-lunar-installer/rollback.json'
+
 T='zorin-taskbar@zorinos.com'
 V='@hexane.local'
-ORDER=[n+V for n in 'lunar hide-night-light-tile synapse-native study-shield-entry orbit-power lunar-popup-flow lunar-perseids lunar-tile-order lunar-clock-style moon-grey quick-colours lunar-motion'.split()]
-FIX={'settings':D/'hexane-settings/settings.py','prefs':C/'hexane-settings/lunar.json','profiles':C/'hexane-settings/profiles-v3.json','recovery':D/'hexane-recovery/recovery.py','css3':C/'gtk-3.0/gtk.css','css4':C/'gtk-4.0/gtk.css','launch':D/'applications/com.hexane.Settings.desktop','recover':D/'applications/com.hexane.Recovery.desktop'}
+ORDER=[n+V for n in 'lunar hide-night-light-tile synapse-native study-shield-entry orbit-power lunar-popup-flow lunar-perseids lunar-tile-order moon-grey quick-colours lunar-motion'.split()]
+FIX={'settings':('data', 'hexane-settings/settings.py'),'prefs':('config', 'hexane-settings/lunar.json'),'profiles':('config', 'hexane-settings/profiles-v3.json'),'recovery':('data', 'hexane-recovery/recovery.py'),'css3':('config', 'gtk-3.0/gtk.css'),'css4':('config', 'gtk-4.0/gtk.css'),'launch':('data', 'applications/com.hexane.Settings.desktop'),'recover':('data', 'applications/com.hexane.Recovery.desktop')}
 SC={'lunar':'hexane-lunar','orbit-power':'hexane-orbit','lunar-motion':'hexane-lunar-motion','quick-colours':'hexane-quick-colours','task':'zorin-taskbar'}
 TASK='panel-position panel-positions panel-size panel-sizes panel-lengths panel-element-positions panel-element-positions-monitors-sync dot-style-focused dot-style-unfocused show-window-previews window-preview-size trans-use-custom-opacity trans-panel-opacity trans-use-dynamic-opacity'
 KEY={'task':TASK.split(),'interface':'cursor-theme enable-animations color-scheme'.split(),'shell':['enabled-extensions','disabled-extensions']}
@@ -22,14 +35,18 @@ PAT=re.compile(rb'/\* Hexane Lunar v1 - start \*/.*?/\* Hexane Lunar v1 - end \*
 def need(ok,msg):
     if not ok:raise ValueError(msg)
 def sha(b):return hashlib.sha256(b).hexdigest() if b is not None else None
-def path(n):
+def component(n):
+    """Validate the archive name without accessing the user profile."""
     if n in FIX:return FIX[n]
     parts=n.split('/')
     need(all(re.fullmatch('[a-zA-Z0-9_.@+-]+',x) and x not in ('.','..') for x in parts),'Invalid name '+n)
-    if parts[0]=='ext' and len(parts)>=3 and parts[1] in ORDER:return E.joinpath(*parts[1:])
-    if n.startswith('icons/'):return I.joinpath(*parts[1:])
-    if n in ['selene/render','selene/moon.c','selene/relief']:return L/parts[-1]
+    if parts[0]=='ext' and len(parts)>=3 and parts[1] in ORDER:return 'ext', P(*parts[1:])
+    if n.startswith('icons/'):return 'icons', P(*parts[1:])
+    if n in ['selene/render','selene/moon.c','selene/relief']:return 'selene', parts[-1]
     raise ValueError('Unknown component '+n)
+def path(n):
+    root, relative = component(n)
+    return {'data': D, 'config': C, 'ext': E, 'icons': I, 'selene': L}[root] / relative
 def guard(p):
     need(not any(x.is_symlink() for x in (p,*p.parents)),'Link preserved at '+str(p))
     x=p
@@ -62,7 +79,7 @@ def validate(files,config):
         need(meta['uuid']==u and '46' in meta['shell-version'] and pre+'extension.js' in files,'Incompatible extension '+u)
     for n,v in files.items():
         if n=='NOTICE':continue
-        path(n)
+        component(n)
         if n in ['settings','recovery'] or n.endswith('.py'):compile(v,n,'exec')
         if n in ('prefs','profiles'):need(isinstance(json.loads(v),dict),'Invalid '+n)
         if n.startswith('css'):need(not PAT.sub(b'',v).strip(),'Unrelated GTK rules in bundle.')
@@ -104,7 +121,7 @@ def schema(n,folder=None):
     obj=src.lookup(ident,True)
     need(obj is not None,'Missing settings schema '+ident)
     return Gio.Settings.new_full(obj,None,None)
-def compile_schemas(files):
+def compile_schemas(files, *, offline=False):
     objects={}
     for name,short in SC.items():
         if name=='task' or name+V not in ids(files):continue
@@ -112,12 +129,17 @@ def compile_schemas(files):
         with tempfile.TemporaryDirectory() as tmp:
             for k,v in list(files.items()):
                 if k.startswith(pre) and k.endswith('.gschema.xml'):(P(tmp)/P(k).name).write_bytes(v)
-            subprocess.run(['/usr/bin/glib-compile-schemas','--strict',tmp],check=True)
-            objects[name]=schema(name,P(tmp))
+            compiler = '/usr/bin/glib-compile-schemas'
+            if not P(compiler).is_file():
+                compiler = shutil.which('glib-compile-schemas') if offline else None
+            need(compiler, 'Schema checks require glib-compile-schemas.')
+            subprocess.run([compiler,'--strict',tmp],check=True)
+            if not offline:
+                objects[name]=schema(name,P(tmp))
             files[pre+'gschemas.compiled']=(P(tmp)/'gschemas.compiled').read_bytes()
     return objects
 def pack(main,base):
-    need(FIX['settings'].is_file() and (E/('lunar'+V)/'extension.js').is_file(),'No installed Lunar desktop found.')
+    need(path('settings').is_file() and (E/('lunar'+V)/'extension.js').is_file(),'No installed Lunar desktop found.')
     files={'NOTICE':base.get('NOTICE',b'Lunar')}
     for n in ('prefs','settings','profiles','recovery','selene/render','selene/relief','selene/moon.c','css3','css4'):
         b=read(path(n))
@@ -197,9 +219,12 @@ def transaction(changes,prefs):
 def check_env():
     need(platform.machine()=='x86_64','Requires x86-64 Zorin.')
     need(P('/usr/bin/gnome-shell').is_file() and re.search(r'\b46\.',subprocess.check_output(['/usr/bin/gnome-shell','--version'],text=True)),'Requires GNOME Shell 46 on Zorin 18.')
-    import gi,cairo
-    gi.require_version('Gtk','3.0')
-    from gi.repository import Gtk,GdkPixbuf
+    try:
+        import gi, cairo
+        gi.require_version('Gtk','3.0')
+        from gi.repository import Gtk,GdkPixbuf
+    except (ImportError, ValueError) as exc:
+        raise RuntimeError('Requires GTK 3, Pycairo and GdkPixbuf on Zorin 18.') from exc
     need(not schema('shell').get_boolean('disable-user-extensions'),'User extensions are globally disabled.')
     schema('task')
 def install(files,config,version):
@@ -335,10 +360,13 @@ def tidy(undo=False):
     print('Restored' if undo else 'Archived',count,'scripts in',target)
 
 def run():
-    need(os.getuid()!=0,'Run as your desktop user without sudo.')
     args=sys.argv[1:]
     if args in ([],['-h'],['--help']):print(__doc__);return
-    if args in (['--tidy'],['--untidy']):tidy(args==['--untidy']);return
+    if args in (['--tidy'],['--untidy']):
+        need(os.getuid()!=0,'Run as your desktop user without sudo.')
+        init_desktop()
+        tidy(args==['--untidy'])
+        return
     clean='--tidy' in args
     if clean:
         need(args==['--pack','--tidy'],'Use --pack --tidy or --tidy alone.');args=['--pack']
@@ -346,6 +374,8 @@ def run():
     main,files,info=load(P(sys.argv[0]))
     print('Lunar ·',info['version'])
     if args==['--list']:print('\n'.join(sorted(files)));return
+    init_desktop()
+    need(os.getuid()!=0,'Run as your desktop user without sudo.')
     fd=os.open(HOME,os.O_RDONLY|os.O_DIRECTORY)
     try:
         fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)

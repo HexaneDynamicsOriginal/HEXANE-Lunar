@@ -1,9 +1,9 @@
 {
   "format": 1,
-  "program": "49e14afb3940b17f639bbc0e6cdafde956b3668fa94ce17f37f0f051ec12274c",
-  "version": "2026.12.29",
+  "program": "032fa92186c1ccdcb859f76d07cb33d543cb451d650103d85ff4bfdd00b7994f",
+  "version": "2026.12.29.1",
   "files": {
-    "NOTICE": "826610131acfa7da4c64c3ddbb90ac864ad3272d01a651ba6357f5b29fa4e98b",
+    "NOTICE": "12712ec47de5ff3c99548a0190a7a51dce6da992333267dca4046b9a116bd5f9",
     "css3": "9bfa33f4d30337ac774b83515055498514bdd6834b90dd1450ada7cb917064b6",
     "css4": "e6d178314c5e19925afc0173e7583eb441123158046d63df30187141d09d8518",
     "ext/hide-night-light-tile@hexane.local/extension.js": "4d177ae73e43b38c34a083122eb7c369e6407e55fde948da30322a03ba2b08f9",

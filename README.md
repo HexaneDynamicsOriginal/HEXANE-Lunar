@@ -1,8 +1,12 @@
 # HEXANE Lunar
 
-**2026.12.29** • Zorin OS 18 on x86-64 • GNOME Shell 46
+**2026.12.29.1** • Zorin OS 18 on x86-64 • GNOME Shell 46
 
 Lunar adds a moon-phase wallpaper, floating taskbar, desktop clock and media controls, Moon Grey styling, Orbit 4 notifications, animation controls and configurable Quick Settings. HEXANE Settings 3 includes PULSE Pro and Stats for Nerds. HEXANE Recovery is bundled.
+
+## Inspect the installer
+
+Run `python3 -I Lunar-Installer.pyz --help` for options or `python3 -I Lunar-Installer.pyz --list` to verify the archive and list its contents. Both work without PyGObject. Use `--check` on the target desktop to check GNOME and its dependencies. A missing prerequisite returns an error and leaves the desktop untouched.
 
 ## Already running Lunar?
 
@@ -47,12 +51,13 @@ See [LICENSE](LICENSE) for the scope and when the terms take effect. The listed 
 
 ## Source and checks
 
-The source/ folder is the unpacked installer. The files named settings and recovery are Python. The source manifest lists the payload. Use the following to check the original download, rebuild and validate. A rebuild overwrites the archive and regenerates its embedded hashes, source/NOTICE and SHA256SUMS. Run builds in a clean working copy. Read the packaged terms with `unzip -p Lunar-Installer.pyz NOTICE` after rebuilding. Node, when installed, also checks JavaScript syntax.
+The source/ folder is the unpacked installer. The files named settings and recovery are Python. The source manifest lists the payload. Use the following to check the original download, rebuild and validate. A rebuild overwrites the archive and regenerates its embedded hashes, source/NOTICE and SHA256SUMS. Run builds in a clean working copy. Read the packaged terms with `unzip -p Lunar-Installer.pyz NOTICE` after rebuilding. The offline verifier needs glib-compile-schemas. Node, when installed, also checks JavaScript syntax. Live GSettings checks run on the target desktop with `--check`.
 
 ```bash
 sha256sum -c SHA256SUMS
 /usr/bin/python3 tools/build.py
 /usr/bin/python3 tools/check.py
+/usr/bin/python3 tools/test_cli.py
 ```
 
 The prebuilt Linux renderer is included. To rebuild it on Zorin with GCC and GdkPixbuf development files, run `gcc -O3 source/selene/moon.c -o source/selene/render -lm $(pkg-config --libs gdk-pixbuf-2.0)` before rebuilding the archive. The relief data is supplied separately from the executable inside source/selene.
