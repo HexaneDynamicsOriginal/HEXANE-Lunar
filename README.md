@@ -40,11 +40,14 @@ Sign out and back in once. Modified files can block removal to prevent data loss
 - Synapse and Study Shield menu entries are included. Their separate services and apps, Relay, JARVIS and phone credentials are outside this desktop kit. Some controls require those services.
 - Weather and air quality use the Gurugram city preset via Open-Meteo. See source/NOTICE for data attribution. Local PULSE history is opt-in. Historic temperatures cannot be reconstructed.
 - Sentinel 2 is a separate optional utility in optional/. Inspect it first. Run it with --check for prerequisites, without arguments to install or with --undo to restore its previous version. It can change network policies on request.
-- Keep the repository private until you have reviewed distribution permissions for all components. No license grant is implied.
+
+## Licensing
+
+See [LICENSE](LICENSE) for the scope and when the terms take effect. The listed standalone tools use MIT and the GNOME Shell extensions use GPL-2.0-or-later. Both allow commercial use. See [third-party notices](THIRD-PARTY.md) and the [release checklist](RELEASE-CHECKLIST.md) for outstanding reviews of Synapse, artwork and third-party materials.
 
 ## Source and checks
 
-The source/ folder is the unpacked installer. The files named settings and recovery are Python. The source manifest lists the payload. Use the following to check the original download, rebuild and validate. A rebuild overwrites the archive and regenerates its embedded hashes. Node, when installed, also checks JavaScript syntax.
+The source/ folder is the unpacked installer. The files named settings and recovery are Python. The source manifest lists the payload. Use the following to check the original download, rebuild and validate. A rebuild overwrites the archive and regenerates its embedded hashes, source/NOTICE and SHA256SUMS. Run builds in a clean working copy. Read the packaged terms with `unzip -p Lunar-Installer.pyz NOTICE` after rebuilding. Node, when installed, also checks JavaScript syntax.
 
 ```bash
 sha256sum -c SHA256SUMS

@@ -1,0 +1,50 @@
+HEXANE Lunar licensing scope
+============================
+
+These terms apply from adoption on the project's main branch. They
+cover original contributions only to the extent the contributors have
+the right to license them.
+
+MIT
+---
+
+See LICENSES/MIT.txt for the full terms and the notice to retain.
+
+  source/__main__.py
+  source/settings
+  source/recovery
+  source/css3
+  source/css4
+  source/prefs
+  source/selene/moon.c
+  tools/build.py
+  tools/check.py
+  optional/hexane-sentinel-2.py
+
+GPL-2.0-or-later
+----------------
+
+Copyright (c) 2026 HEXANE Dynamics
+
+The original GNOME Shell extension code and supporting files under
+source/ext/ with extensions .js, .css, .xml, .json and .py may be
+redistributed and modified under the GNU General Public License as
+published by the Free Software Foundation, either version 2 or (at
+your option) any later version. See LICENSES/GPL-2.0-or-later.txt
+for version 2 and its warranty disclaimer.
+
+The two licenses cover separate files. The MIT option does not apply
+to the extensions. Preserve existing upstream notices.
+
+Other materials
+---------------
+
+This notice grants no rights to the separately released Synapse apps,
+third-party components, terrain data, sounds, cursor artwork, screenshots
+or trademarks. See source/NOTICE for data credits. Files outside the
+listed scopes receive no additional grant here.
+
+The installer contains multiple components. Putting them in one archive
+does not change their respective terms. Include applicable notices and
+meet corresponding source obligations when redistributing GPL builds.
+This proposal does not change past releases.
