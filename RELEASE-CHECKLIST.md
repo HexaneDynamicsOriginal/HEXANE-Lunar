@@ -24,8 +24,9 @@ Review snapshot for Lunar v2026.12.29 and Synapse v1.0-rc1. This document propos
 
 ## Licensing work before wider distribution
 
-- [ ] Confirm the rights holder and contributor permissions. Decide whether commercial reuse is intended. Confirm the proposed scope above.
+- [ ] Confirm the rights holder and contributor permissions. Confirm the proposed scope above.
 - [ ] Prioritize the already published APK. Inspect its embedded notices, native libraries and the exact freeRDPCore-debug.aar build. Record the upstream version and modifications. Review [FreeRDP](https://github.com/FreeRDP/FreeRDP), [Apache 2.0 section 4](https://www.apache.org/licenses/LICENSE-2.0#redistribution), AndroidX and [SQLCipher edition-specific notices](https://www.zetetic.net/sqlcipher/license/). Supply missing notices promptly in the distribution and app where required.
 - [ ] Compare the released desktop archive with its build inputs. Distinguish bundled files from dependencies fetched at install time. Check the Python and Qt dependency terms.
-- [ ] Add approved license texts, a path-by-path scope map, applicable notices and source links. Update the README's private-repository warning when terms are adopted.
+- [x] Confirm commercial reuse is intended. Draft a [scope map](LICENSE), license texts and README update.
+- [ ] Verify the proposed copyright credit, check upstream notices and provide matching source links before adoption.
 - [ ] Include notices inside standalone packages. Rebuild and verify manifests, signatures and checksums. Publish corrected builds under new tags with clear upgrade notes. Keep signing keys, pairing data, local credentials and personal backups out of the repository.
