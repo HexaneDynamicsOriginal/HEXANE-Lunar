@@ -1,0 +1,3 @@
+# Aegis 0.2
+From the Android Studio bin directory run `bash /path/to/apps/Aegis/build.sh "$PWD"` with the actual checkout path. The script uses Studio's bundled Java, the local SDK, and downloads verified Gradle 8.9. SDK licenses may need acceptance via sdkmanager --licenses. APK: app/build/outputs/apk/debug/app-debug.apk.
+DNS-only split VPN, IPv4 UDP DNS, HaGeZi list, fallback domains, editable allowlist. Does not intercept HTTPS, TCP DNS, encrypted DNS, or IPv6 DNS. Not a full packet VPN. Private DNS may bypass or conflict with filtering. Streaming ads not guaranteed. Build and device testing required.

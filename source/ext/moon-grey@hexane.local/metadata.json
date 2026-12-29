@@ -1,1 +1,9 @@
-{"uuid": "moon-grey@hexane.local", "version": 1, "name": "HEXANE Moon Grey", "shell-version": ["46"]}
+{
+  "uuid": "moon-grey@hexane.local",
+  "version": 1,
+  "name": "HEXANE Moon Grey",
+  "shell-version": [
+    "46"
+  ],
+  "description": "Apply Moon Grey colours to GNOME Shell controls."
+}

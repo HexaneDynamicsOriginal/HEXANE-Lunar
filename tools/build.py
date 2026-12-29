@@ -14,7 +14,7 @@ appendix = b'\n'.join(name.encode() + b'\n' + (root/name).read_bytes() for name 
 notice.write_bytes(credits + marker + b'Weather and air quality: https://open-meteo.com/en/docs/air-quality-api\nCAMS ENSEMBLE and Open-Meteo. https://svs.gsfc.nasa.gov/4720/ (terrain)\n' + appendix)
 files={n:(src/n).read_bytes() for n in ['__main__.py',*sorted(manifest['files'])]}
 sha=lambda v:hashlib.sha256(v).hexdigest()
-manifest.update(version='2026.12.29.1',program=sha(files['__main__.py']),files={n:sha(v) for n,v in files.items() if n!='__main__.py'})
+manifest.update(version='2026.12.30.1',program=sha(files['__main__.py']),files={n:sha(v) for n,v in files.items() if n!='__main__.py'})
 files['manifest.json']=(json.dumps(manifest,indent=2)+'\n').encode()
 spec.write_bytes(files['manifest.json'])
 with zipfile.ZipFile(root/'Lunar-Installer.pyz','w') as z:

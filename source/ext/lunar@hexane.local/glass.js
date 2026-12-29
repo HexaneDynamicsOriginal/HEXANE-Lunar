@@ -243,6 +243,24 @@ export class Panel {
             g.end=Math.max(g.end,slot.x+slot.w);
             g.items.push(slot);
         }
+        // Stock Zorin may place the app strip flush against the launcher.
+        // Split only a positively identified strip with room to centre it.
+        if (groups.length===2) {
+            const [start,tray]=groups;
+            const appStrip=(a,depth=0)=>depth<5 && (
+                ['zorintaskbarTaskbar','zorintaskbarScrollview'].includes(a.name) ||
+                (a.get_children?.()??[]).some(c=>appStrip(c,depth+1)));
+            const strip=start.items.at(-1);
+            if(start.items.length>1 && appStrip(strip.a)) {
+                const rest=start.items.slice(0,-1);
+                const end=Math.max(...rest.map(s=>s.x+s.w));
+                const x=(r.w-strip.w)/2;
+                if(end<=strip.x && x>end+30 && x+strip.w<tray.x-30) {
+                    groups.splice(0,1,{x:start.x,end,items:rest},
+                        {x:strip.x,end:strip.x+strip.w,items:[strip]});
+                }
+            }
+        }
         if (groups.length!==3 || groups[0].x>r.h || groups[2].end<r.w-r.h) return null;
         const [left,mid,right]=groups;
         const shift=Math.round((r.w-mid.end-mid.x)/2);

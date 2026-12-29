@@ -39,7 +39,7 @@ window.csd:not(.maximized):not(.fullscreen).background {
 @define-color card_fg_color #EEF0F5;
 @define-color popover_bg_color #202127;
 @define-color popover_fg_color #EEF0F5;
-window.background, window.background .page, .rail, .card .info-box {background-color:#17181D;color:#EEF0F5;}
+window.background .page, .rail, .card .info-box {background-color:#17181D;color:#EEF0F5;}
 headerbar, .titlebar {background-image:none;background-color:#202127;color:#EEF0F5;}
 headerbar:backdrop {background-color:#17181D;color:#A1A5B0;}
 headerbar button:hover, .rail button:hover, .rail button:checked, .navigation-sidebar row:selected, .sidebar row:selected {background-image:none;background-color:#41434b;color:#EEF0F5;}

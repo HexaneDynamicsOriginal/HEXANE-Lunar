@@ -1,0 +1,4 @@
+plugins { id 'com.android.application' }
+android { namespace 'com.hexane.aegis'; compileSdk 35
+ defaultConfig { applicationId 'com.hexane.aegis'; minSdk 26; targetSdk 34; versionCode 2; versionName '0.2' }
+}

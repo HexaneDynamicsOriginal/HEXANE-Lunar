@@ -1,14 +1,29 @@
 # HEXANE Lunar
 
-**2026.12.29.1** • Zorin OS 18 on x86-64 • GNOME Shell 46
+**2026.12.30.1** • Zorin OS 18 on x86-64 • GNOME Shell 46
 
 Lunar adds a moon-phase wallpaper, floating taskbar, desktop clock and media controls, Moon Grey styling, Orbit 4 notifications, animation controls and configurable Quick Settings. HEXANE Settings 3 includes PULSE Pro and Stats for Nerds. HEXANE Recovery is bundled.
+
+## Start here
+
+[Download Lunar-Installer.pyz](https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/raw/refs/heads/main/Lunar-Installer.pyz) · [Checksums](SHA256SUMS) · [Companion apps and source](apps/) · [Synapse Android and Linux downloads](https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/releases/tag/synapse-v1.0-rc1)
+
+Use this build for a new install. The initial December 29 release predates the PyGObject startup fix, six GNOME metadata corrections, wallpaper and panel fixes, and optional PULSE Apex. Work in the download directory. Verify the installer hash against the first line of SHA256SUMS with `sha256sum Lunar-Installer.pyz`.
+
+If the GTK bindings or schema tools are missing, install the Zorin dependencies before continuing. Only package installation needs sudo.
+
+```bash
+sudo apt update
+sudo apt install python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-3.0 gir1.2-gdkpixbuf-2.0 libglib2.0-bin libglib2.0-dev-bin python3-venv libxcb-cursor0
+```
 
 ## Inspect the installer
 
 Run `python3 -I Lunar-Installer.pyz --help` for options or `python3 -I Lunar-Installer.pyz --list` to verify the archive and list its contents. Both work without PyGObject. Use `--check` on the target desktop to check GNOME and its dependencies. A missing prerequisite returns an error and leaves the desktop untouched.
 
 ## Already running Lunar?
+
+For installer-managed builds 2026.12.29.1 and 2026.12.29.2, run `/usr/bin/python3 -I Lunar-Installer.pyz --repair` to apply display fixes. Modified files are protected. Follow the sign-out prompt if changes were made. Earlier builds need a separate review before migration.
 
 Keep this release as a restore kit. It contains the project defaults, not a snapshot of your own laptop. To export your current supported Lunar profiles, files and settings, run the following from this folder.
 
@@ -26,11 +41,13 @@ Choose a layout with Zorin Taskbar enabled. Run as your desktop user in the extr
 /usr/bin/python3 -I Lunar-Installer.pyz --check && /usr/bin/python3 -I Lunar-Installer.pyz --install
 ```
 
+For Lunar plus the separate [PULSE Apex](apps/PULSE/) dashboard, substitute `--install-with-pulse` for `--install` above. This downloads dependencies. If Lunar is already installed or only PULSE failed, run `/usr/bin/python3 -I Lunar-Installer.pyz --install-pulse`. Temperature may be unavailable in VMs.
+
 Sign out and back in once. Open HEXANE Settings from Applications. The installer preserves existing Lunar installations and refuses conflicting files. The environment check alone does not guarantee a conflict-free install.
 
 ## Remove
 
-If you enabled PULSE tracking, stop tracking in PULSE → Stats for Nerds first. Close Settings and run the following on the account set up with this kit.
+Undo any optional JARVIS voice and app changes first. Standalone PULSE is maintained separately. If you enabled PULSE tracking, stop tracking in PULSE → Stats for Nerds first. Close Settings and run the following on the account set up with this kit.
 
 ```bash
 /usr/bin/python3 -I Lunar-Installer.pyz --undo
@@ -58,6 +75,7 @@ sha256sum -c SHA256SUMS
 /usr/bin/python3 tools/build.py
 /usr/bin/python3 tools/check.py
 /usr/bin/python3 tools/test_cli.py
+/usr/bin/python3 tools/test_apps.py
 ```
 
 The prebuilt Linux renderer is included. To rebuild it on Zorin with GCC and GdkPixbuf development files, run `gcc -O3 source/selene/moon.c -o source/selene/render -lm $(pkg-config --libs gdk-pixbuf-2.0)` before rebuilding the archive. The relief data is supplied separately from the executable inside source/selene.

@@ -1,0 +1,20 @@
+[Unit]
+Description=Study Shield Background Enforcement Daemon
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -I /opt/study-shield/study_shieldd.py
+Restart=always
+RestartSec=2
+User=root
+Group=root
+EnvironmentFile=/opt/study-shield/owner.conf
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0022
+RuntimeDirectory=study-shield
+RuntimeDirectoryMode=0755
+
+[Install]
+WantedBy=multi-user.target

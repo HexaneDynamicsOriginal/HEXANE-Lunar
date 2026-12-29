@@ -1,1 +1,9 @@
-{"uuid": "lunar-perseids@hexane.local", "version": 1, "name": "HEXANE Lunar Perseids", "shell-version": ["46"]}
+{
+  "uuid": "lunar-perseids@hexane.local",
+  "version": 1,
+  "name": "HEXANE Lunar Perseids",
+  "shell-version": [
+    "46"
+  ],
+  "description": "Show occasional shooting stars on the desktop."
+}

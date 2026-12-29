@@ -4,7 +4,11 @@ Use only your own trusted copies. A .pyz contains executable code.
 --tidy archives loose .py files from Downloads. --untidy reverses the last batch.
 --help shows this guide. --list verifies and lists the archive with Python alone.
 --check verifies the bundle and checks desktop prerequisites.
---install applies Lunar. --undo rolls back this install.
+--repair updates the 2026.12.29.1 VM install in place.
+--install-pulse installs only Hexane Pulse Apex RC3, leaving Lunar untouched.
+--install-with-pulse installs Lunar first, then Pulse on a fresh account.
+Pulse requires internet and python3-venv. Lunar --undo leaves Pulse installed.
+--install applies Lunar offline. --undo rolls back this install.
 Desktop operations require PyGObject and a Zorin 18 GNOME 46 session.
 """
 import sys,os,time,stat,zipfile,hashlib,json,subprocess,platform,shutil,fcntl,tempfile,re,base64
@@ -76,9 +80,11 @@ def validate(files,config):
     for u in present:
         pre='ext/'+u+'/'
         meta=json.loads(files[pre+'metadata.json'])
+        for key in ('name','description'):
+            need(isinstance(meta.get(key),str) and meta[key].strip(),f'Missing {key} in {u}/metadata.json')
         need(meta['uuid']==u and '46' in meta['shell-version'] and pre+'extension.js' in files,'Incompatible extension '+u)
     for n,v in files.items():
-        if n=='NOTICE':continue
+        if n in ('NOTICE',PULSE):continue
         component(n)
         if n in ['settings','recovery'] or n.endswith('.py'):compile(v,n,'exec')
         if n in ('prefs','profiles'):need(isinstance(json.loads(v),dict),'Invalid '+n)
@@ -141,6 +147,7 @@ def compile_schemas(files, *, offline=False):
 def pack(main,base):
     need(path('settings').is_file() and (E/('lunar'+V)/'extension.js').is_file(),'No installed Lunar desktop found.')
     files={'NOTICE':base.get('NOTICE',b'Lunar')}
+    if PULSE in base:files[PULSE]=base[PULSE]
     for n in ('prefs','settings','profiles','recovery','selene/render','selene/relief','selene/moon.c','css3','css4'):
         b=read(path(n))
         if b is None:continue
@@ -267,6 +274,57 @@ def install(files,config,version):
     need(shutil.disk_usage(HOME).free>128*1024**2,'Free 128 MiB first.')
     transaction([(B,None,json.dumps(info).encode())]+changes,prefs)
     print('Installed',version,'·',len(enabled),'extensions enabled. Sign out and back in once.')
+# Only migrate the shipped files from the first offline-capable build.
+DISPLAY_BASE = {
+    "ext/hide-night-light-tile@hexane.local/metadata.json": "63424763335b1edde16e44f33faab45dcd52507ac6a31db79fd41d2273e2243d",
+    "ext/lunar-perseids@hexane.local/metadata.json": "e8e8a4da4e80fcc0c247ac61da53f0ae59d5bfbef74e27e90cf341b12a794051",
+    "ext/lunar-popup-flow@hexane.local/metadata.json": "d5a0359eef2def095339076259e33caa3f3851361f52d8a596348ac787bcac5d",
+    "ext/lunar-tile-order@hexane.local/metadata.json": "adcfb112e9ac8abfbc793e81818f92cd04d3db8fdc7a92b253448093bc7791e8",
+    "ext/moon-grey@hexane.local/metadata.json": "cb7cfeec81ab268d3e46e59c143c49e8f79856b194422956323d4ef99fb0f9db",
+    "ext/study-shield-entry@hexane.local/metadata.json": "8967abe4a9539745923865e5552465d80fce508a42e9ba7036ef9a0c0c9f03a2",
+    "css3": "9bfa33f4d30337ac774b83515055498514bdd6834b90dd1450ada7cb917064b6",
+    "css4": "e6d178314c5e19925afc0173e7583eb441123158046d63df30187141d09d8518",
+    "ext/lunar@hexane.local/glass.js": "b124b49fbc185c05dab10c87b14aba2be77b6c54931f448edd50111e59ec000a"
+}
+
+def repair(files,version):
+    raw=read(B)
+    need(raw,'No Lunar installation record. Use --install on a fresh Zorin account.')
+    m=json.loads(raw)
+    need(m['roots']==[str(p) for p in (C,D,S)],'Different install location.')
+    need(version=='2026.12.30.1' and m['version'] in ('2026.12.29.1','2026.12.29.2',version),
+         'Unsupported Lunar version for display repair.')
+    changes=[]
+    for n,base in DISPLAY_BASE.items():
+        p=path(n)
+        current=read(p)
+        need(current and n in m['files'],'Missing managed component '+n)
+        before,expected=m['files'][n]
+        target=files[n]
+        if n in ('css3','css4'):
+            prefix=(base64.b64decode(before) if before is not None else b'')+b'\n'
+            target=prefix+target+b'\n'
+            if current!=target:
+                need(current.startswith(prefix) and current.endswith(b'\n') and
+                     sha(current[len(prefix):-1])==base,'Edited stylesheet preserved: '+n)
+        elif current!=target:
+            known=sha(current)==base
+            if n.endswith('/metadata.json'):
+                # Accept the exact temporary description=name workaround too.
+                original=json.loads(target)
+                original['description']=original['name']
+                known=known or current==(json.dumps(original,indent=2)+'\n').encode()
+            need(known,'Edited file preserved: '+n)
+        if current==target and expected==sha(target):continue
+        changes.append((p,current,target))
+        m['files'][n][1]=sha(target)
+    if not changes:
+        print('Display repair already applied.')
+        return
+    m['version']=version
+    transaction(changes+[(B,raw,json.dumps(m).encode())],[])
+    print('Display repair applied. Sign out and back in once.')
+
 def undo():
     need(not (C/'systemd/user/hexane-pulse-stats.service').exists(),'Stop tracking under HEXANE Settings → PULSE → Stats for Nerds before removing Lunar.')
     raw=read(B);need(raw,'No installation by this kit found.')
@@ -359,6 +417,17 @@ def tidy(undo=False):
         except OSError:pass
     print('Restored' if undo else 'Archived',count,'scripts in',target)
 
+PULSE='Hexane-Pulse-Apex.pyz'
+
+def install_pulse(payload):
+    need(os.getuid()!=0,'Run as your desktop user without sudo.')
+    need(payload,'This archive has no Pulse installer.')
+    with tempfile.TemporaryDirectory() as folder:
+        app=P(folder)/PULSE
+        app.write_bytes(payload)
+        result=subprocess.run([sys.executable,'-I',str(app),'--install-only'])
+        need(result.returncode==0,'Pulse setup failed. Check python3-venv and network access, then retry --install-pulse.')
+
 def run():
     args=sys.argv[1:]
     if args in ([],['-h'],['--help']):print(__doc__);return
@@ -370,10 +439,14 @@ def run():
     clean='--tidy' in args
     if clean:
         need(args==['--pack','--tidy'],'Use --pack --tidy or --tidy alone.');args=['--pack']
-    need(args in ([],['--check'],['--pack'],['--install'],['--undo'],['--list']),'Use --help for options.')
+    need(args in ([],['--check'],['--pack'],['--install'],['--undo'],['--repair'],['--list'],['--install-pulse'],['--install-with-pulse']),'Use --help for options.')
     main,files,info=load(P(sys.argv[0]))
     print('Lunar ·',info['version'])
     if args==['--list']:print('\n'.join(sorted(files)));return
+    if args==['--install-pulse']:
+        return install_pulse(files.get(PULSE))
+    with_pulse=args==['--install-with-pulse']
+    if with_pulse:need(PULSE in files,'Pulse is missing from this archive.')
     init_desktop()
     need(os.getuid()!=0,'Run as your desktop user without sudo.')
     fd=os.open(HOME,os.O_RDONLY|os.O_DIRECTORY)
@@ -384,12 +457,17 @@ def run():
             pack(main,files)
             if clean:tidy()
             return
+        pulse=files.pop(PULSE,None)
+        if args==['--repair']:repair(files,info['version']);return
         check_env()
         if args==['--check']:
             compile_schemas(files)
             print('Package verified ·',len(files),'files. GNOME and schema checks passed.');return
         install(files,info['config'],info['version'])
     finally:os.close(fd)
+    if with_pulse:
+        print('Lunar installed. Starting separate Pulse installation.',flush=True)
+        install_pulse(pulse)
 if __name__=='__main__':
     try:run()
     except Exception as e:sys.exit('Lunar · '+str(e))

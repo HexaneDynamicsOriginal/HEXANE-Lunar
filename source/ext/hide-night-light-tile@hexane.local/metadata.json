@@ -1,1 +1,9 @@
-{"uuid": "hide-night-light-tile@hexane.local", "version": 1, "name": "HEXANE Hide Night Light Tile", "shell-version": ["46"]}
+{
+  "uuid": "hide-night-light-tile@hexane.local",
+  "version": 1,
+  "name": "HEXANE Hide Night Light Tile",
+  "shell-version": [
+    "46"
+  ],
+  "description": "Hide the Night Light shortcut in Quick Settings."
+}
