@@ -1,6 +1,6 @@
 # Lunar and Synapse release checklist
 
-Review snapshot for Lunar v2026.12.29 and Synapse v1.0-rc1. This document proposes terms for review. It grants no new permissions.
+Review snapshot for Lunar v2026.12.29 and Synapse v1.0-rc1. See [LICENSE](LICENSE) for the terms on main. The tagged binaries have a separate review.
 
 ## Published builds
 
@@ -12,9 +12,9 @@ Review snapshot for Lunar v2026.12.29 and Synapse v1.0-rc1. This document propos
 - [ ] Test the signed APK on a separate Android 12+ device. Reject a wrong pairing, pair correctly, transfer a file each way, reconnect, test media and clipboard, then check Neural Control, Relay cursor, taskbar and latency. Record OS versions and results.
 - [ ] Keep both builds marked as prereleases pending review.
 
-## Proposed scope
+## Scope and remaining review
 
-| Component | Proposed treatment | Before adoption |
+| Component | Treatment | Review |
 | --- | --- | --- |
 | Independently authored installer, tools, settings, recovery, optional Sentinel and renderer code | [MIT](https://opensource.org/license/mit) for permissive reuse, including commercial modification and redistribution with notices | Confirm ownership and identify any borrowed code. Check linked libraries separately. |
 | GNOME Shell extensions in source/ext | [GPL-2.0-or-later](https://spdx.org/licenses/GPL-2.0-or-later.html) for the combined extensions | Review [GNOME guidance](https://gjs.guide/extensions/review-guidelines/review-guidelines.html), preserve upstream credits and check compatibility file by file. Keep corresponding source available. |
@@ -24,9 +24,11 @@ Review snapshot for Lunar v2026.12.29 and Synapse v1.0-rc1. This document propos
 
 ## Licensing work before wider distribution
 
-- [ ] Confirm the rights holder and contributor permissions. Confirm the proposed scope above.
+- [ ] Confirm the rights holder and contributor permissions. Record contributor sign-off for any external contributions.
 - [ ] Prioritize the already published APK. Inspect its embedded notices, native libraries and the exact freeRDPCore-debug.aar build. Record the upstream version and modifications. Review [FreeRDP](https://github.com/FreeRDP/FreeRDP), [Apache 2.0 section 4](https://www.apache.org/licenses/LICENSE-2.0#redistribution), AndroidX and [SQLCipher edition-specific notices](https://www.zetetic.net/sqlcipher/license/). Supply missing notices promptly in the distribution and app where required.
 - [ ] Compare the released desktop archive with its build inputs. Distinguish bundled files from dependencies fetched at install time. Check the Python and Qt dependency terms.
-- [x] Confirm commercial reuse is intended. Draft a [scope map](LICENSE), license texts and README update.
-- [ ] Verify the proposed copyright credit, check upstream notices and provide matching source links before adoption.
+- [x] Confirm commercial reuse is intended. Prepare a [scope map](LICENSE), license texts and README update.
+- [ ] Resolve any additional contributor credits, upstream notices and matching source links before the next binary release.
+- [x] Add the SQLCipher Android 4.17.0 and FreeRDP license texts to the source tree. See [third-party notices](THIRD-PARTY.md).
+- [x] Verify that a fresh Lunar rebuild carries the code licenses and that a second build is byte-identical.
 - [ ] Include notices inside standalone packages. Rebuild and verify manifests, signatures and checksums. Publish corrected builds under new tags with clear upgrade notes. Keep signing keys, pairing data, local credentials and personal backups out of the repository.

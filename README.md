@@ -43,11 +43,11 @@ Sign out and back in once. Modified files can block removal to prevent data loss
 
 ## Licensing
 
-See [LICENSE](LICENSE) for the scope and when the terms take effect. The listed standalone tools use MIT and the GNOME Shell extensions use GPL-2.0-or-later. Both allow commercial use. See the [release checklist](RELEASE-CHECKLIST.md) for outstanding reviews of Synapse, artwork and third-party materials.
+See [LICENSE](LICENSE) for the scope and when the terms take effect. The listed standalone tools use MIT and the GNOME Shell extensions use GPL-2.0-or-later. Both allow commercial use. See [third-party notices](THIRD-PARTY.md) and the [release checklist](RELEASE-CHECKLIST.md) for outstanding reviews of Synapse, artwork and third-party materials.
 
 ## Source and checks
 
-The source/ folder is the unpacked installer. The files named settings and recovery are Python. The source manifest lists the payload. Use the following to check the original download, rebuild and validate. A rebuild overwrites the archive and regenerates its embedded hashes. Node, when installed, also checks JavaScript syntax.
+The source/ folder is the unpacked installer. The files named settings and recovery are Python. The source manifest lists the payload. Use the following to check the original download, rebuild and validate. A rebuild overwrites the archive and regenerates its embedded hashes, source/NOTICE and SHA256SUMS. Run builds in a clean working copy. Read the packaged terms with `unzip -p Lunar-Installer.pyz NOTICE` after rebuilding. Node, when installed, also checks JavaScript syntax.
 
 ```bash
 sha256sum -c SHA256SUMS
