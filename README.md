@@ -60,9 +60,19 @@ To restore the prior profile values, use `/usr/bin/python3 -I Lunar-Setup.pyz --
 
 Back up your work and close companion apps. Existing files are preserved and the corresponding options are disabled. Review the selection and package list before clicking Install. System package installation may ask for administrator authentication. An internet connection is required for missing packages, Python environments and voice models. Sign out and back in once when prompted.
 
-- Preselected on a fresh desktop: Lunar, PULSE Apex, Synapse Desktop, Sentinel and JARVIS. Synapse starts a per-user service. Gemini chat needs your own key. [Pair your phone separately](https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/releases/tag/synapse-v1.0-rc1).
+- Preselected on a fresh desktop: Lunar, PULSE Apex, Synapse Desktop, Sentinel and JARVIS. Synapse starts a per-user service. Gemini chat needs your own key. [Set up Synapse on Android](#synapse-on-android).
 - Optional: JARVIS voice, Study Shield and Focus YouTube. [Study Shield](apps/Study-Shield/) installs a privileged service. Enforcement starts off. Activating it can terminate apps with unsaved work and impose a system-wide Brave policy.
 - Focus YouTube extracts to ~/.local/share/hexane-focus-youtube by default. Choose Load unpacked in your browser. Android apps and browser permissions are handled on their respective platforms.
+
+### Synapse on Android
+
+**Synapse requires a separate app on your Android phone.** Lunar Setup installs only the desktop side. iPhones are unsupported. You can skip this step if you don't use Synapse.
+
+1. Open [Download Synapse for Android (APK, RC1)](https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/releases/download/synapse-v1.0-rc1/Synapse-Android.apk) on your phone.
+2. Open the downloaded `Synapse-Android.apk` and tap **Install**.
+3. Open Synapse Desktop on your computer and Synapse on your phone. Use the phone app to scan the pairing QR code shown on the desktop.
+
+[Release notes and checksums](https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/releases/tag/synapse-v1.0-rc1)
 
 ## 4. Verify after signing back in
 
@@ -145,6 +155,8 @@ Undo any optional JARVIS voice and app changes first. Standalone PULSE is mainta
 Sign out and back in once. Modified files can block removal to prevent data loss. Profiles, caches and generated wallpaper can remain.
 
 ## Scope and privacy
+
+To report a suspected vulnerability, follow the [security policy](SECURITY.md).
 
 - The installer contains 11 Shell extensions, GTK styling, cursors, Orbit sounds, the Selene renderer and terrain, Settings and Recovery. It does not modify boot, firmware, login or firewall configuration.
 - Synapse and Study Shield menu entries are included. Their separate services and apps, Relay, JARVIS and phone credentials are outside this desktop kit. Some controls require those services.
