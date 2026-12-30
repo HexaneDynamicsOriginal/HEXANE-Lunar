@@ -266,7 +266,7 @@ def gui():
         l.get_style_context().add_class(style)
         return l
     def add(widget):box.pack_start(widget,False,False,0)
-    add(label('HEXANE     /     LUNAR                                     2026.12.30.2','brand'))
+    add(label('HEXANE     /     LUNAR                                     2026.12.30.3','brand'))
     add(label('Choose your desktop','title'))
     add(label('Existing apps are protected. Missing packages may require your password.'))
     scroll=Gtk.ScrolledWindow()
@@ -378,9 +378,14 @@ if __name__=='__main__':
                 unpack(P(d))
                 run(sys.executable,'-I',P(d)/'core.pyz','--list')
                 run(sys.executable,'-I',P(d)/'synapse.pyz','--check')
-                print('Verified Lunar Setup 2026.12.30.2')
+                print('Verified Lunar Setup 2026.12.30.3')
+        elif sys.argv[1:]==['--repair']:
+            require(os.getuid()!=0,'Run as your desktop user without sudo.')
+            with tempfile.TemporaryDirectory() as d:
+                unpack(P(d))
+                print(run(PY,'-I',P(d)/'core.pyz','--repair').strip())
         elif len(sys.argv)==1:
             require(os.getuid()!=0,'Run as your desktop user without sudo.')
             gui()
-        else:sys.exit('Run without options for graphical setup, or --check for offline verification.')
+        else:sys.exit('Run without options for graphical setup, or --check for offline verification or --repair for an existing Lunar desktop.')
     except Exception as e:sys.exit('Lunar Setup: '+str(e))

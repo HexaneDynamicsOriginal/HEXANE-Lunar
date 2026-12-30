@@ -4,7 +4,7 @@ Use only your own trusted copies. A .pyz contains executable code.
 --tidy archives loose .py files from Downloads. --untidy reverses the last batch.
 --help shows this guide. --list verifies and lists the archive with Python alone.
 --check verifies the bundle and checks desktop prerequisites.
---repair updates the 2026.12.29.1 VM install in place.
+--repair updates supported managed installs in place.
 --install-pulse installs only Hexane Pulse Apex RC3, leaving Lunar untouched.
 --install-with-pulse installs Lunar first, then Pulse on a fresh account.
 Pulse requires internet and python3-venv. Lunar --undo leaves Pulse installed.
@@ -287,15 +287,27 @@ DISPLAY_BASE = {
     "ext/lunar@hexane.local/glass.js": "b124b49fbc185c05dab10c87b14aba2be77b6c54931f448edd50111e59ec000a"
 }
 
+DISPLAY_DEC30 = {
+    "ext/lunar-motion@hexane.local/extension.js": "f75c41236402f21bc94b598f5c9aaf3ba9281edca6898c0a48176a01ea6fc33f",
+    "ext/lunar-popup-flow@hexane.local/extension.js": "ca189aa09383bffd98e33d1f6084c991b6943fc5cac33abe144cee3b74bba3ea",
+    "ext/lunar@hexane.local/stylesheet.css": "9b9eafc0243fbd2cfe5f40112c31c2f8f3410de809ac8ff697cf777b8b8349c1",
+    "ext/lunar@hexane.local/glass.js": "75ca47b4b173a10f90402130c2020b62b66153ae3ad28c25e49de746320563db",
+    "ext/lunar@hexane.local/studio.py": "bddea343eebfed0640cff1a213de9b3f26a92891b3e3f403c2db03dc77944214"
+}
+TRIAL_GLASS = '35dbcbe4c60017ed6f548d1dda7efa8e97a0b30f33639a852e0156cb2deae8d3'
+
 def repair(files,version):
     raw=read(B)
     need(raw,'No Lunar installation record. Use --install on a fresh Zorin account.')
     m=json.loads(raw)
     need(m['roots']==[str(p) for p in (C,D,S)],'Different install location.')
-    need(version=='2026.12.30.1' and m['version'] in ('2026.12.29.1','2026.12.29.2',version),
+    need(version=='2026.12.30.3' and m['version'] in ('2026.12.29.1','2026.12.29.2','2026.12.30.1',version),
          'Unsupported Lunar version for display repair.')
     changes=[]
-    for n,base in DISPLAY_BASE.items():
+    sources = dict(DISPLAY_DEC30)
+    if m['version'].startswith('2026.12.29.'):
+        sources.update(DISPLAY_BASE)
+    for n,base in sources.items():
         p=path(n)
         current=read(p)
         need(current and n in m['files'],'Missing managed component '+n)
@@ -309,6 +321,8 @@ def repair(files,version):
                      sha(current[len(prefix):-1])==base,'Edited stylesheet preserved: '+n)
         elif current!=target:
             known=sha(current)==base
+            if n=='ext/lunar@hexane.local/glass.js':
+                known=known or sha(current) in (DISPLAY_DEC30[n],TRIAL_GLASS)
             if n.endswith('/metadata.json'):
                 # Accept the exact temporary description=name workaround too.
                 original=json.loads(target)
@@ -318,12 +332,12 @@ def repair(files,version):
         if current==target and expected==sha(target):continue
         changes.append((p,current,target))
         m['files'][n][1]=sha(target)
-    if not changes:
+    if not changes and m['version']==version:
         print('Display repair already applied.')
         return
     m['version']=version
     transaction(changes+[(B,raw,json.dumps(m).encode())],[])
-    print('Display repair applied. Sign out and back in once.')
+    print('Display repair applied. Sign out and back in once.' if changes else 'Display files current. Install record updated.')
 
 def undo():
     need(not (C/'systemd/user/hexane-pulse-stats.service').exists(),'Stop tracking under HEXANE Settings → PULSE → Stats for Nerds before removing Lunar.')
