@@ -4,6 +4,10 @@
 
 Lunar adds a moon-phase wallpaper, floating taskbar, desktop clock and media controls, Moon Grey styling, Orbit 4 notifications, animation controls and configurable Quick Settings. HEXANE Settings 3 includes PULSE Pro and Stats for Nerds. HEXANE Recovery is bundled.
 
+[Installation guide](#1-choose-the-recommended-layout) · [Before and after](#desktop-showcase) · [Press kit](LUNAR-PRESS.md) · [Report a bug](https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/issues)
+
+![HEXANE Lunar on Zorin OS with a moon-phase wallpaper and three floating taskbar sections](screenshots/desktop.webp)
+
 ## 1. Choose the recommended layout
 
 For best results, open **Zorin Appearance → Layout** before installing Lunar. Choose the **middle preview in the screenshot**. Look for four rows of six app icons and a bottom taskbar with five centered icons. Scroll until you see that pattern. Leave Zorin Taskbar enabled.
@@ -65,6 +69,8 @@ Back up your work and close companion apps. Existing files are preserved and the
 - Focus YouTube extracts to ~/.local/share/hexane-focus-youtube by default. Choose Load unpacked in your browser. Android apps and browser permissions are handled on their respective platforms.
 
 ### Synapse on Android
+
+> **RC1 installation notice** — Google Play Protect has blocked installation on some phones. An appeal has been submitted. If you see a block, leave Play Protect enabled and skip the phone app. Lunar’s desktop features work independently.
 
 **Synapse requires a separate app on your Android phone.** Lunar Setup installs only the desktop side. iPhones are unsupported. You can skip this step if you don't use Synapse.
 
