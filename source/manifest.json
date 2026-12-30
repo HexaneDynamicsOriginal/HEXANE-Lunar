@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "program": "960086a6fa4150fe3922c24bf9349db6084fad482fd0a80ee9a85903f49998c4",
-  "version": "2026.12.30.3",
+  "program": "4fc53f2fe6468a247e9aba5e755ebeff120642ebef62ec3c35b839b4b5b467d2",
+  "version": "2026.12.30.4",
   "files": {
     "Hexane-Pulse-Apex.pyz": "e6edbd31427871f59296bb5d0729ea850ce1be1167d7114882df512a17f7f353",
     "NOTICE": "12712ec47de5ff3c99548a0190a7a51dce6da992333267dca4046b9a116bd5f9",
@@ -22,10 +22,10 @@
     "ext/lunar-tile-order@hexane.local/extension.js": "07efc7fc8cb25af68fe5cc895bf9d255bc5ed9de878c291f80dd0f467efb6b31",
     "ext/lunar-tile-order@hexane.local/metadata.json": "a2c309c64f9fb03860a712e301021c67c53b50c694ecf0702fd5669c8c8ca476",
     "ext/lunar@hexane.local/cover.py": "28dc17d259e77a629d23a48969b6c5e13e121accbb0fb0c29c15510a3c402bec",
-    "ext/lunar@hexane.local/desk.js": "9220c71a42ce6e440b8ca50b70e61aeb69af2af5b86be25bf6a5d56924c60afe",
+    "ext/lunar@hexane.local/desk.js": "a2578b44e677067a720f8c249fbed1b9c6f9ed5eb22b04cd58be0967cf015be4",
     "ext/lunar@hexane.local/drop.py": "b0f8cbabd3978ca1773f17bb53b2a24fea7bbfcbdbcdcc5b974bb5f981c6a3b7",
     "ext/lunar@hexane.local/extension.js": "a5fd2d01c247ffcd021ca72598a06b6f95372462bd23ab433888492ba9e559a4",
-    "ext/lunar@hexane.local/glass.js": "dedcfb35c3cb72b62c881b29cb7194402835c108522dd79979701f747a031aa6",
+    "ext/lunar@hexane.local/glass.js": "3b704f6169271b99239ee40b23e6b6ebc7f89a30230de5fd7938b86a29ce9b16",
     "ext/lunar@hexane.local/media.js": "0577a7cacd5d5dba42dd3127e396e0057b0d50a4f6e90b31f6e130d99f3f5a69",
     "ext/lunar@hexane.local/metadata.json": "6d937c86aa7fd4d7eec4276e9687facd9df7fec15a689095b7c361579cb35b91",
     "ext/lunar@hexane.local/schemas/lunar.gschema.xml": "1a5ee0d982f5627848a0f2d498fe94bb56a77c37bbad632f56e163bcc23bc716",
@@ -33,9 +33,9 @@
     "ext/lunar@hexane.local/sound.py": "054b8a243a9528ff109e84fafd68d2d65ea244a96d8024b48f4ad6d0854ab85b",
     "ext/lunar@hexane.local/studio.py": "b889348f103dfd72237b33cb624ef47fb18e6d92c1518614ab1d1f6d16ca82ea",
     "ext/lunar@hexane.local/stylesheet.css": "e1c911644d9cf240d8b33657f2ca1ea10ce8d44de6558147e99e3b29de8d2b53",
-    "ext/moon-grey@hexane.local/extension.js": "d2cb044e9d5ce2dd27cf2e8e3282820cb3f4ae1b455d2d808d7c97fb580cdc17",
+    "ext/moon-grey@hexane.local/extension.js": "b085c398aa4f1429894b6dbe986e41a04f9309a9451783705baa69f7bf46214e",
     "ext/moon-grey@hexane.local/metadata.json": "3451c8386661d3e4750b27b93b846088f8ca329644698f2d85d997e7752582a2",
-    "ext/moon-grey@hexane.local/stylesheet.css": "36950b1c2bf5ed16d347d353a5c2199a27860571c4666859ef6c796d4bf598b8",
+    "ext/moon-grey@hexane.local/stylesheet.css": "9a19ca65be975b225466bd3582517d934736b8d006584b02b49ed70b2b66aa44",
     "ext/orbit-power@hexane.local/extension.js": "23bb174b1b419baf9c0da9706a0cc7719280bfabaeac12d69d27242163714184",
     "ext/orbit-power@hexane.local/metadata.json": "e10d6f7993c235b2c5fc7067e7b4335473c1470da176bc6dc34a64c367601129",
     "ext/orbit-power@hexane.local/ping.wav": "1abfd082ca09924058e6dc166b9d9ab5f243ff6440148f67f3759b27d8d93008",
@@ -43,7 +43,7 @@
     "ext/orbit-power@hexane.local/soft.wav": "29d8b0cb7854514f8520e80e1a7caa261b348d48f32c2aa84588060f82461baa",
     "ext/orbit-power@hexane.local/stylesheet.css": "e61befcf814bac5306b84b8c1e43c78f7371aec084709acaad781102b99f38d1",
     "ext/orbit-power@hexane.local/welcome.wav": "3d0b95762aed6fc375ad3b366c40dee6533d3a700b3f809f221ad77ca66c845b",
-    "ext/quick-colours@hexane.local/extension.js": "2635c2fa96280b865378eb541b164402533dfc94e6c8bf4bf419a271e6676316",
+    "ext/quick-colours@hexane.local/extension.js": "f92cd3197ae6db718bd5f30eb21b48c096120b738caa0a26f7786aab3e1ec501",
     "ext/quick-colours@hexane.local/metadata.json": "8cf7a42899d9c40e11c380270497eebe0a6fbe83ed45f9ddf81912a6af007eea",
     "ext/quick-colours@hexane.local/schemas/org.gnome.shell.extensions.hexane-quick-colours.gschema.xml": "50d5dee1f0c683b56211bbafc640c3a91c0601016fec4fedfbba5b5f5a8ebd0b",
     "ext/study-shield-entry@hexane.local/extension.js": "a63ca3d4089f63fdcf7489f71d63779973966b9b18efa75993a0bb76510b11d2",
@@ -83,8 +83,7 @@
     "prefs": {
       "interface": {
         "enable-animations": true,
-        "cursor-theme": "Hexane-Lunar",
-        "color-scheme": "prefer-dark"
+        "cursor-theme": "Hexane-Lunar"
       },
       "task": {
         "show-window-previews": true,

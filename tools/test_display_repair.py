@@ -14,7 +14,7 @@ with tempfile.TemporaryDirectory() as tmp:
              I=home/'icons', E=home/'ext', B=home/'rollback.json', L=home/'terrain',
              Gio=SimpleNamespace(Settings=SimpleNamespace(sync=lambda:None)))
     records = {}
-    for name in g['DISPLAY_DEC30']:
+    for name in g['DISPLAY_DEC30'].keys() | g['DISPLAY_LIGHT'].keys():
         g['write'](g['path'](name),files[name])
         records[name] = [None,g['sha'](files[name])]
     baseline = json.dumps(dict(roots=[str(g[k]) for k in 'CDS'],version='2026.12.30.1',files=records)).encode()
