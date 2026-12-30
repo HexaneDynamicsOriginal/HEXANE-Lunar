@@ -107,7 +107,7 @@ owner=int(os.environ.get('PKEXEC_UID') or os.environ['SUDO_UID'])
 check(owner>=1000)
 app=Path('/opt/study-shield')
 check(not app.is_symlink() and (app/'owner.conf').read_text()=='SHIELD_OWNER=%d\\n'%owner)
-files=[app/f for f in ('study_shieldd.py','study_shield_ui.py','study_shield_totp.py','study_shield_qr.py')]
+files=[app/f for f in ('study_shieldd.py','study_shield_ui.py','study_shield_totp.py','study_shield_qr.py','study-shield.png')]
 files.extend([Path('/etc/systemd/system/study-shieldd.service'),Path('/usr/share/applications/study-shield.desktop')])
 for f in files:
     check(not f.is_symlink() and hashlib.sha256(f.read_bytes()).hexdigest()==expected[f.name])

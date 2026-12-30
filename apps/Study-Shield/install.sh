@@ -19,7 +19,7 @@ cleanup() {
   systemctl daemon-reload
 }
 trap cleanup ERR
-install -m644 study_shield{_totp,_qr,d,_ui}.py "$target/"
+install -m644 study_shield{_totp,_qr,d,_ui}.py study-shield.png "$target/"
 printf 'SHIELD_OWNER=%s\n' "$SUDO_UID" > "$target/owner.conf"
 install -m644 study-shield.desktop "$entry"
 install -m644 study-shieldd.service "$unit"

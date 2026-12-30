@@ -1,6 +1,6 @@
 # HEXANE Lunar
 
-**2026.12.31.1** • Zorin OS 18 on x86-64 • GNOME Shell 46
+**2026.12.31.1 + Study Shield icon (main)** • Zorin OS 18 on x86-64 • GNOME Shell 46
 
 Lunar adds a moon-phase wallpaper, floating taskbar, desktop clock and media controls, Moon Grey styling, Orbit 4 notifications, animation controls and configurable Quick Settings. HEXANE Settings 3 includes PULSE Pro and Stats for Nerds. HEXANE Recovery is bundled.
 
@@ -20,7 +20,7 @@ Choose **Light** or **Dark** in Zorin Appearance. Lunar follows the system style
 
 [Download Lunar-Setup.pyz](https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/raw/refs/heads/main/Lunar-Setup.pyz) · [SHA256SUMS](https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/raw/refs/heads/main/Lunar-Setup.sha256)
 
-Open Terminal with **Ctrl + Alt + T**. Paste this whole block for version 2026.12.31.1. It installs curl if needed, downloads the installer to a versioned folder, checks its SHA-256 and opens Setup only if both checks pass. Run Setup as your normal desktop user.
+Open Terminal with **Ctrl + Alt + T**. Paste this whole block for the main branch build with the new [Study Shield icon](apps/Study-Shield/study-shield.png). It installs curl if needed, downloads the installer to a versioned folder, checks its SHA-256 and opens Setup only if both checks pass. Run Setup as your normal desktop user.
 
 ```bash
 (
@@ -29,10 +29,10 @@ Open Terminal with **Ctrl + Alt + T**. Paste this whole block for version 2026.1
     sudo apt update
     sudo apt install -y curl
   fi
-  mkdir -p "$HOME/Downloads/HEXANE-2026.12.31.1"
-  cd "$HOME/Downloads/HEXANE-2026.12.31.1"
+  mkdir -p "$HOME/Downloads/HEXANE-2026.12.31.1-icon"
+  cd "$HOME/Downloads/HEXANE-2026.12.31.1-icon"
   curl -fL --retry 3 -o Lunar-Setup.pyz https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/raw/refs/heads/main/Lunar-Setup.pyz
-  echo 'e3eae1ae3b0cf8ffb072f7b3b068ba57075e40f4401f5a8f5d77cf49e772c802  Lunar-Setup.pyz' | sha256sum -c -
+  echo '04527bb9123b183388e72ec34b4a57ca6c26220fca61d19119d1e1bf0c60cd8a  Lunar-Setup.pyz' | sha256sum -c -
   /usr/bin/python3 -I Lunar-Setup.pyz --check
   /usr/bin/python3 -I Lunar-Setup.pyz
 )
@@ -43,7 +43,7 @@ Open Terminal with **Ctrl + Alt + T**. Paste this whole block for version 2026.1
 **Already have Lunar?** Close the installer window and run the command below from your normal account. It updates managed display files and preserves local edits. Keep the Setup file that originally installed your apps for batch rollback. Sign out once if prompted.
 
 ```bash
-/usr/bin/python3 -I "$HOME/Downloads/HEXANE-2026.12.31.1/Lunar-Setup.pyz" --repair
+/usr/bin/python3 -I "$HOME/Downloads/HEXANE-2026.12.31.1-icon/Lunar-Setup.pyz" --repair
 ```
 
 If you used a Light preview, run the same repair command. Preview 4 is built in. Retire the old preview updater after upgrading.
@@ -53,7 +53,7 @@ If you used a Light preview, run the same repair command. Preview 4 is built in.
 On compatible builds, use the commands below from the download directory to inspect the default profile and apply 15% background transparency. Open a fresh Terminal window afterward. This is separate from desktop setup and does not change other applications.
 
 ```bash
-cd "$HOME/Downloads/HEXANE-2026.12.31.1"
+cd "$HOME/Downloads/HEXANE-2026.12.31.1-icon"
 /usr/bin/python3 -I Lunar-Setup.pyz --terminal --check
 /usr/bin/python3 -I Lunar-Setup.pyz --terminal --apply
 ```
@@ -104,7 +104,7 @@ This one-time adjustment refreshes the taskbar layout. The fix persists across r
 If you used the download commands above, reopen the same installer with this command.
 
 ```bash
-/usr/bin/python3 -I "$HOME/Downloads/HEXANE-2026.12.31.1/Lunar-Setup.pyz"
+/usr/bin/python3 -I "$HOME/Downloads/HEXANE-2026.12.31.1-icon/Lunar-Setup.pyz"
 ```
 
 **Undo last install** reverses the most recent batch from this exact setup file. Keep it. Turn off Study Shield, restore any Sentinel policies, stop PULSE tracking, close apps and remove manually loaded browser extensions first. Undo retains system packages, downloads, user data and hidden .hexane-rollback- archives alongside retired paths. If installation stops, completed steps stay installed. Reopen the same file to retry missing components or undo. If you installed other components later, undo those first.

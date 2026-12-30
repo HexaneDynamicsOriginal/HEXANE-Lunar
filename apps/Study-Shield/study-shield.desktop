@@ -2,7 +2,7 @@
 Name=Study Shield
 Comment=Manual-start Brave YouTube-only study lock with 3-code Authenticator unlock
 Exec=/usr/bin/python3 -I /opt/study-shield/study_shield_ui.py
-Icon=security-high
+Icon=/opt/study-shield/study-shield.png
 Terminal=false
 Type=Application
 Categories=Utility;Education;

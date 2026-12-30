@@ -255,6 +255,9 @@ def build_qr_pixbuf(text: str, target_px: int = 216) -> GdkPixbuf.Pixbuf:
 class StudyShieldWindow(Gtk.Window):
     def __init__(self) -> None:
         super().__init__(title="Study Shield")
+        icon = Path(__file__).with_name("study-shield.png")
+        if icon.is_file():
+            self.set_icon_from_file(str(icon))
         self.set_default_size(460, 560)
         self.set_resizable(False)
         self.set_position(Gtk.WindowPosition.CENTER)

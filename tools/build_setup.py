@@ -21,7 +21,7 @@ payload={'app_glass.py':(root/'tools/app_glass.py').read_bytes(),
          'synapse.pyz':archive(collect('Synapse/Desktop','__main__.py bridge.py engine.py interlock.svg launch.py main.py media_link.py media_probe.py model.py requirements.txt synapse_relay.py')),
          **collect('JARVIS','jarvis-gemini-api.py jarvis-voice.py')}
 for name,folder,names in [
-    ('study','Study-Shield','install.sh study-shield.desktop study-shieldd.service study_shield_qr.py study_shield_totp.py study_shield_ui.py study_shieldd.py'),
+    ('study','Study-Shield','install.sh study-shield.png study-shield.desktop study-shieldd.service study_shield_qr.py study_shield_totp.py study_shield_ui.py study_shieldd.py'),
     ('focus','Focus-YouTube','common.js content.js manifest.json popup.css popup.html popup.js')]:
     payload.update({name+'/'+n:b for n,b in collect(folder,names).items()})
 digest=lambda b:hashlib.sha256(b).hexdigest()
