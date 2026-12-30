@@ -254,18 +254,30 @@ def launch(name):
     else:raise ValueError('Unavailable')
     return 'Launch requested.'
 CSS=b"""
-window,dialog {background:#101217;color:#f4f5fa;}
-label {color:#f4f5fa;}
+window,dialog {background:#121318;color:#F0F2F5;}
+label {color:#F0F2F5;}
 .brand {letter-spacing:3px;font-weight:bold;font-size:11pt;}
-.small {font-size:10pt;color:#aab0be;}
+.small {font-size:10pt;color:#9CA3AF;}
 .hero {font-size:19pt;font-weight:600;}
-button,entry {background-image:none;background-color:#22262f;color:#f4f5fa;box-shadow:none;text-shadow:none;border-radius:14px;border:1px solid #353945;padding:9px 13px;}
-button:hover {background-color:#343948;}
-button.primary {background:#d4def7;} button.primary label {color:#151923;font-weight:bold;}
+button,entry {background-image:none;background-color:#252832;color:#F0F2F5;box-shadow:none;text-shadow:none;border-radius:14px;border:1px solid #343844;padding:9px 13px;}
+button:hover {background-color:#404655;}
+button.primary {background:#C4CFE5;} button.primary label {color:#151923;font-weight:bold;}
 button:disabled {opacity:.55;}
-entry:focus {border-color:#96b3e4;}
-.panel {background:#181b23;border:1px solid #303440;border-radius:22px;padding:16px;}
+entry:focus {border-color:#C4CFE5;}
+.panel {background:#1B1E26;border:1px solid #343844;border-radius:14px;padding:16px;}
 .state {color:#a9ebd3;font-weight:bold;font-size:10pt;}
+
+headerbar.moon label.title, window headerbar.moon .title {font-size:14px;font-weight:700;letter-spacing:0;}
+window.hx button.nav.chosen {background:#C4CFE5;border-color:transparent;}
+window.hx button.nav.chosen label, window.hx button.nav.chosen image, button.nav.active image {color:#121318;}
+window.hx .bottom {border:none; padding-top:5px;}
+window.hx button.tile {padding:10px;}
+headerbar.moon {background:#1B1E26;color:#F0F2F5;border-bottom:1px solid #343844;box-shadow:none;padding:5px 9px;min-height:32px;}
+headerbar.moon button.titlebutton {background:#343844;color:#F0F2F5;border:none;border-radius:9px;min-width:30px;min-height:30px;padding:0;margin:0 2px;box-shadow:none;text-shadow:none;}
+headerbar.moon button.titlebutton:hover {background:#505666;}
+headerbar.moon button.titlebutton.close:hover {background:#94364A;}
+headerbar.moon button.titlebutton:active {background:#424959;}
+headerbar.moon button.titlebutton image {color:#F0F2F5;}
 """
 def box(v=False,s=10):return Gtk.Box(orientation=Gtk.Orientation.VERTICAL if v else Gtk.Orientation.HORIZONTAL,spacing=s)
 def add(p,w,k='',grow=False):
@@ -290,6 +302,11 @@ class Jarvis(Gio.Application if "--mcp" in sys.argv else Gtk.Application):
         css=Gtk.CssProvider();css.load_from_data(CSS)
         Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,600)
         w=self.w=Gtk.ApplicationWindow(application=self,title='HEXANE   /   JARVIS')
+        moon_bar = Gtk.HeaderBar(title=w.get_title(), show_close_button=True)
+        moon_bar.get_style_context().add_class('moon')
+        moon_bar.set_decoration_layout(':minimize,maximize,close')
+        w.set_titlebar(moon_bar)
+        moon_bar.show()
         w.set_default_size(654,485);w.set_position(Gtk.WindowPosition.CENTER);w.connect('destroy',self.close)
         w.connect('key-press-event',self.kbd)
         base=box(True,14);base.set_border_width(22);w.add(base)

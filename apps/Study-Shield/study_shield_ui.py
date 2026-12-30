@@ -28,12 +28,12 @@ SOCKET_PATH = "/run/study-shield/shield.sock"
 
 APP_CSS = b"""
 window {
-    background-color: #070d1d;
-    color: #eef4ff;
+    background-color: #121318;
+    color: #F0F2F5;
 }
 .card {
-    background-color: #0f1b38;
-    border: 1px solid rgba(120, 162, 255, 0.25);
+    background-color: #1B1E26;
+    border: 1px solid rgba(196, 207, 229, 0.25);
     border-radius: 22px;
     padding: 24px;
 }
@@ -44,12 +44,12 @@ window {
 }
 .sub-label {
     font-size: 13px;
-    color: #93a7d1;
+    color: #9CA3AF;
 }
 .pill-off {
     background-color: rgba(148, 163, 184, 0.16);
     border: 1px solid rgba(148, 163, 184, 0.35);
-    border-radius: 999px;
+    border-radius: 10px;
     padding: 4px 12px;
     font-size: 11px;
     font-weight: 700;
@@ -58,7 +58,7 @@ window {
 .pill-on {
     background-color: rgba(34, 197, 94, 0.18);
     border: 1px solid rgba(34, 197, 94, 0.45);
-    border-radius: 999px;
+    border-radius: 10px;
     padding: 4px 12px;
     font-size: 11px;
     font-weight: 700;
@@ -67,7 +67,7 @@ window {
 .pill-setup {
     background-color: rgba(245, 158, 11, 0.18);
     border: 1px solid rgba(245, 158, 11, 0.45);
-    border-radius: 999px;
+    border-radius: 10px;
     padding: 4px 12px;
     font-size: 11px;
     font-weight: 700;
@@ -80,11 +80,11 @@ window {
     padding: 7px 10px;
     font-size: 12px;
     font-weight: 700;
-    color: #93a7d1;
+    color: #9CA3AF;
 }
 .step-chip-active {
-    background-color: rgba(79, 140, 255, 0.22);
-    border: 1px solid rgba(79, 140, 255, 0.65);
+    background-color: rgba(196, 207, 229, 0.22);
+    border: 1px solid rgba(196, 207, 229, 0.65);
     border-radius: 12px;
     padding: 7px 10px;
     font-size: 12px;
@@ -101,9 +101,9 @@ window {
     color: #86efac;
 }
 .otp-entry {
-    background-color: #060b18;
+    background-color: #252832;
     color: #ffffff;
-    border: 1px solid rgba(120, 162, 255, 0.42);
+    border: 1px solid rgba(196, 207, 229, 0.42);
     border-radius: 14px;
     font-family: monospace;
     font-size: 24px;
@@ -111,8 +111,8 @@ window {
     padding: 10px 14px;
 }
 .secret-label {
-    background-color: #060b18;
-    border: 1px solid rgba(120, 162, 255, 0.22);
+    background-color: #252832;
+    border: 1px solid rgba(196, 207, 229, 0.22);
     border-radius: 10px;
     padding: 8px 12px;
     font-family: monospace;
@@ -121,23 +121,23 @@ window {
 }
 button.btn-primary {
     background-image: none;
-    background-color: #2563eb;
+    background-color: #C4CFE5;
     color: #ffffff;
     border: none;
-    border-radius: 999px;
+    border-radius: 10px;
     padding: 12px 20px;
     font-size: 14px;
     font-weight: 700;
 }
 button.btn-primary:hover {
-    background-color: #3b82f6;
+    background-color: #E1E8F6;
 }
 button.btn-danger {
     background-image: none;
     background-color: rgba(244, 63, 94, 0.22);
     color: #fda4af;
     border: 1px solid rgba(244, 63, 94, 0.45);
-    border-radius: 999px;
+    border-radius: 10px;
     padding: 10px 18px;
     font-size: 13px;
     font-weight: 700;
@@ -148,9 +148,9 @@ button.btn-danger:hover {
 button.btn-secondary {
     background-image: none;
     background-color: rgba(255, 255, 255, 0.08);
-    color: #eef4ff;
-    border: 1px solid rgba(120, 162, 255, 0.24);
-    border-radius: 999px;
+    color: #F0F2F5;
+    border: 1px solid rgba(196, 207, 229, 0.24);
+    border-radius: 10px;
     padding: 8px 16px;
     font-size: 12px;
     font-weight: 600;
@@ -171,8 +171,22 @@ button.btn-secondary {
     border-radius: 14px;
     padding: 12px 14px;
     font-size: 12px;
-    color: #93a7d1;
+    color: #9CA3AF;
 }
+
+button.btn-primary, button.btn-primary label {color:#121318;}
+button.btn-secondary {background:#252832;}
+headerbar.moon label.title, window headerbar.moon .title {font-size:14px;font-weight:700;letter-spacing:0;}
+window.hx button.nav.chosen {background:#C4CFE5;border-color:transparent;}
+window.hx button.nav.chosen label, window.hx button.nav.chosen image, button.nav.active image {color:#121318;}
+window.hx .bottom {border:none; padding-top:5px;}
+window.hx button.tile {padding:10px;}
+headerbar.moon {background:#1B1E26;color:#F0F2F5;border-bottom:1px solid #343844;box-shadow:none;padding:5px 9px;min-height:32px;}
+headerbar.moon button.titlebutton {background:#343844;color:#F0F2F5;border:none;border-radius:9px;min-width:30px;min-height:30px;padding:0;margin:0 2px;box-shadow:none;text-shadow:none;}
+headerbar.moon button.titlebutton:hover {background:#505666;}
+headerbar.moon button.titlebutton.close:hover {background:#94364A;}
+headerbar.moon button.titlebutton:active {background:#424959;}
+headerbar.moon button.titlebutton image {color:#F0F2F5;}
 """
 
 
@@ -244,6 +258,11 @@ class StudyShieldWindow(Gtk.Window):
         self.set_default_size(460, 560)
         self.set_resizable(False)
         self.set_position(Gtk.WindowPosition.CENTER)
+        moon_bar = Gtk.HeaderBar(title=self.get_title(), show_close_button=True)
+        moon_bar.get_style_context().add_class('moon')
+        moon_bar.set_decoration_layout(':minimize,maximize,close')
+        self.set_titlebar(moon_bar)
+        moon_bar.show()
 
         self.state: dict = {}
         self.rendered_uri: Optional[str] = None

@@ -261,21 +261,38 @@ def gui():
     gi.require_version('Gtk','3.0')
     from gi.repository import Gtk,Gdk
     w=Gtk.Window(title='HEXANE Recovery')
+    moon_bar = Gtk.HeaderBar(title=w.get_title(), show_close_button=True)
+    moon_bar.get_style_context().add_class('moon')
+    moon_bar.set_decoration_layout(':minimize,maximize,close')
+    w.set_titlebar(moon_bar)
+    moon_bar.show()
     w.set_default_size(670,450)
     w.set_position(Gtk.WindowPosition.CENTER)
     css=Gtk.CssProvider()
     css.load_from_data(b"""
-    window {background:#10141d;color:#edf3ff;}
+    window {background:#121318;color:#F0F2F5;}
     #title {font-size:25px;font-weight:bold;}
-    #brand {font-size:12px;letter-spacing:2px;color:#accafe;font-weight:bold;}
-    #sub {color:#b5c1d5;}
-    #card {background:#1b2331;border-radius:18px;padding:18px;}
-    #status {color:#c6dcff;}
-    window button {background:#283447;color:#ebf2ff;border:1px solid #354256;border-radius:11px;padding:8px 13px;box-shadow:none;text-shadow:none;}
-    window button:hover {background:#364965;}
+    #brand {font-size:12px;letter-spacing:2px;color:#C4CFE5;font-weight:bold;}
+    #sub {color:#9CA3AF;}
+    #card {background:#1B1E26;border-radius:14px;padding:18px;}
+    #status {color:#C4CFE5;}
+    window button {background:#252832;color:#F0F2F5;border:1px solid #343844;border-radius:11px;padding:8px 13px;box-shadow:none;text-shadow:none;}
+    window button:hover {background:#404655;}
     window button:disabled {color:#96a0b0;}
-    #save {background:#bed7ff;color:#101d35;border:0;font-weight:bold;}
-    """)
+    #save {background:#C4CFE5;color:#121318;border:0;font-weight:bold;}
+    
+headerbar.moon label.title, window headerbar.moon .title {font-size:14px;font-weight:700;letter-spacing:0;}
+window.hx button.nav.chosen {background:#C4CFE5;border-color:transparent;}
+window.hx button.nav.chosen label, window.hx button.nav.chosen image, button.nav.active image {color:#121318;}
+window.hx .bottom {border:none; padding-top:5px;}
+window.hx button.tile {padding:10px;}
+headerbar.moon {background:#1B1E26;color:#F0F2F5;border-bottom:1px solid #343844;box-shadow:none;padding:5px 9px;min-height:32px;}
+headerbar.moon button.titlebutton {background:#343844;color:#F0F2F5;border:none;border-radius:9px;min-width:30px;min-height:30px;padding:0;margin:0 2px;box-shadow:none;text-shadow:none;}
+headerbar.moon button.titlebutton:hover {background:#505666;}
+headerbar.moon button.titlebutton.close:hover {background:#94364A;}
+headerbar.moon button.titlebutton:active {background:#424959;}
+headerbar.moon button.titlebutton image {color:#F0F2F5;}
+""")
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
     def row(vertical=False,gap=10):return Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL,spacing=gap)
     def add(parent,c,expand=False):parent.pack_start(c,expand,True,0);return c

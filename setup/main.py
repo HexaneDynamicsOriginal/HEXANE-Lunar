@@ -236,27 +236,44 @@ def gui():
     require(Gtk.init_check()[0],'Open Terminal inside your Zorin desktop.')
     css=Gtk.CssProvider()
     css.load_from_data(b"""
-    window { background-color:#111317; color:#f4f5fa; }
-    label {color:#f4f5fa;}
-    .brand {color:#acbfdf;font-size:11px;font-weight:700;letter-spacing:2px;}
+    window { background-color:#121318; color:#F0F2F5; }
+    label {color:#F0F2F5;}
+    .brand {color:#C4CFE5;font-size:11px;font-weight:700;letter-spacing:2px;}
     .title {font-size:25px;font-weight:700;}
-    .sub {font-size:13px;color:#b7bfcd;}
-    .card {background:#1e2128;border-radius:14px;padding:5px 12px;}
+    .sub {font-size:13px;color:#9CA3AF;}
+    .card {background:#1B1E26;border-radius:14px;padding:5px 12px;}
     checkbutton {padding:4px 2px;}
     checkbutton:hover {background:#292e37;border-radius:8px;}
     checkbutton:disabled label {color:#9099a8;}
     check {min-width:18px;min-height:18px;margin-right:10px;}
-    check:checked, progressbar progress {background:#c3d6f7;color:#121924;border:none;}
-    progressbar trough {background:#353a44;border:none;}
-    button {background:#292d35;color:white;border:0;border-radius:10px;padding:10px 16px;
+    check:checked, progressbar progress {background:#C4CFE5;color:#121924;border:none;}
+    progressbar trough {background:#343844;border:none;}
+    button {background:#252832;color:white;border:0;border-radius:10px;padding:10px 16px;
             box-shadow:none;text-shadow:none;}
-    button.primary {background:#c3d6f7;color:#111620;font-weight:bold;}
-    button:hover {background:#404855;}
-    button.primary:hover {background:#e2ebff;} button.primary label {color:#111620; font-weight:bold;}
+    button.primary {background:#C4CFE5;color:#121318;font-weight:bold;}
+    button:hover {background:#404655;}
+    button.primary:hover {background:#E1E8F6;} button.primary label {color:#121318; font-weight:bold;}
     button:disabled {opacity:0.45;}
-    """)
+    
+headerbar.moon label.title, window headerbar.moon .title {font-size:14px;font-weight:700;letter-spacing:0;}
+window.hx button.nav.chosen {background:#C4CFE5;border-color:transparent;}
+window.hx button.nav.chosen label, window.hx button.nav.chosen image, button.nav.active image {color:#121318;}
+window.hx .bottom {border:none; padding-top:5px;}
+window.hx button.tile {padding:10px;}
+headerbar.moon {background:#1B1E26;color:#F0F2F5;border-bottom:1px solid #343844;box-shadow:none;padding:5px 9px;min-height:32px;}
+headerbar.moon button.titlebutton {background:#343844;color:#F0F2F5;border:none;border-radius:9px;min-width:30px;min-height:30px;padding:0;margin:0 2px;box-shadow:none;text-shadow:none;}
+headerbar.moon button.titlebutton:hover {background:#505666;}
+headerbar.moon button.titlebutton.close:hover {background:#94364A;}
+headerbar.moon button.titlebutton:active {background:#424959;}
+headerbar.moon button.titlebutton image {color:#F0F2F5;}
+""")
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,800)
     win=Gtk.Window(title='HEXANE Lunar Setup')
+    moon_bar = Gtk.HeaderBar(title=win.get_title(), show_close_button=True)
+    moon_bar.get_style_context().add_class('moon')
+    moon_bar.set_decoration_layout(':minimize,maximize,close')
+    win.set_titlebar(moon_bar)
+    moon_bar.show()
     win.set_default_size(640,660)
     win.set_position(Gtk.WindowPosition.CENTER)
     box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=10,margin=22)
@@ -266,7 +283,7 @@ def gui():
         l.get_style_context().add_class(style)
         return l
     def add(widget):box.pack_start(widget,False,False,0)
-    add(label('HEXANE     /     LUNAR                                     2026.12.30.4','brand'))
+    add(label('HEXANE     /     LUNAR                                     2026.12.30.4 Moon Grey R2','brand'))
     add(label('Choose your desktop','title'))
     add(label('Existing apps are protected. Missing packages may require your password.'))
     scroll=Gtk.ScrolledWindow()
@@ -378,7 +395,7 @@ if __name__=='__main__':
                 unpack(P(d))
                 run(sys.executable,'-I',P(d)/'core.pyz','--list')
                 run(sys.executable,'-I',P(d)/'synapse.pyz','--check')
-                print('Verified Lunar Setup 2026.12.30.4')
+                print('Verified Lunar Setup 2026.12.30.4 Moon Grey R2')
         elif sys.argv[1:]==['--repair']:
             require(os.getuid()!=0,'Run as your desktop user without sudo.')
             with tempfile.TemporaryDirectory() as d:

@@ -3,7 +3,7 @@
   "program": "4fc53f2fe6468a247e9aba5e755ebeff120642ebef62ec3c35b839b4b5b467d2",
   "version": "2026.12.30.4",
   "files": {
-    "Hexane-Pulse-Apex.pyz": "e6edbd31427871f59296bb5d0729ea850ce1be1167d7114882df512a17f7f353",
+    "Hexane-Pulse-Apex.pyz": "80dbd3f8e30d9af05c909c21109bada7176d71f68c069edf76032391bbc78a7e",
     "NOTICE": "12712ec47de5ff3c99548a0190a7a51dce6da992333267dca4046b9a116bd5f9",
     "css3": "d4e3cb877e8cdb721c71b34eecec6c40dc41bd35b7c31089199ce737dcd2b87c",
     "css4": "115f25eea9af198063be60297d45b4af00b39c957247274b3afbdd7ce6cf0b98",
@@ -41,7 +41,7 @@
     "ext/orbit-power@hexane.local/ping.wav": "1abfd082ca09924058e6dc166b9d9ab5f243ff6440148f67f3759b27d8d93008",
     "ext/orbit-power@hexane.local/schemas/org.gnome.shell.extensions.hexane-orbit.gschema.xml": "cd3a0872b86994c367fa6d9d5d48128e83248824ef30ca240ac15a35b0e31b76",
     "ext/orbit-power@hexane.local/soft.wav": "29d8b0cb7854514f8520e80e1a7caa261b348d48f32c2aa84588060f82461baa",
-    "ext/orbit-power@hexane.local/stylesheet.css": "e61befcf814bac5306b84b8c1e43c78f7371aec084709acaad781102b99f38d1",
+    "ext/orbit-power@hexane.local/stylesheet.css": "c2ccc2063feed8a910e18cab8dffa7d877acbf76820cd3bcf245842b350d1fe4",
     "ext/orbit-power@hexane.local/welcome.wav": "3d0b95762aed6fc375ad3b366c40dee6533d3a700b3f809f221ad77ca66c845b",
     "ext/quick-colours@hexane.local/extension.js": "f92cd3197ae6db718bd5f30eb21b48c096120b738caa0a26f7786aab3e1ec501",
     "ext/quick-colours@hexane.local/metadata.json": "8cf7a42899d9c40e11c380270497eebe0a6fbe83ed45f9ddf81912a6af007eea",
@@ -60,11 +60,11 @@
     "icons/cursors/top_left_arrow": "31015f8ccd904b4e75320758a1f2c55bff4dbf97002d2b7fd75364741d77f739",
     "icons/index.theme": "63038e30e8ec663cfef157cbfdd6de1232de7c5bff3e456ef49dc6e37e6e22af",
     "prefs": "5545cbc4ad4d2ed19b3854eefafb31c994f7c641a4c5865c5bee8a3bd6b45ee5",
-    "recovery": "cd3308a298ee140df58bcf889a43a58a92be00029696ae30e8d38caacacfd53f",
+    "recovery": "b239633964e1dd51934f497e7b1e35f59476e609304412ce6e38be8086de6e94",
     "selene/moon.c": "685b8f6722e3bfb055691bb9071455b57a6b2f87a57dea5391040a0fcf432d46",
     "selene/relief": "a2343fd48dfaf380cf985c1038a1680e49673676a6897d6370251c73acc933f7",
     "selene/render": "9d507f00cc773fc97e2bd6d9773b96b501fdc97a4c5ea26f9dfe961f1f734165",
-    "settings": "cc634214a90e3e2cc2c2139f554d1c68d4a1133d6e0ed340932d428d01680c2b"
+    "settings": "a420dbbb25ff1be1096e3ed5be29058f3e9b59508f39b3629a01bdff6aa45ad2"
   },
   "config": {
     "enabled": [

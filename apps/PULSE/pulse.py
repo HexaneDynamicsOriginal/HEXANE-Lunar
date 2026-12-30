@@ -131,10 +131,106 @@ class Gauge(QWidget):
             pen=QPen(QColor(self.color),7);pen.setCapStyle(Qt.PenCapStyle.RoundCap);q.setPen(pen);q.drawArc(8,8,70,70,90*16,-int(360*16*min(100,max(0,self.value))/100))
         q.setPen(QColor('#e5e8ed'));q.drawText(self.rect(),Qt.AlignmentFlag.AlignCenter,'—' if self.value is None else f'{self.value:.0f}%')
 
+"""PULSE window chrome, embedded by build_moon before packaging."""
+from PySide6.QtWidgets import QWidget, QLabel, QPushButton, QHBoxLayout, QVBoxLayout
+from PySide6.QtCore import Qt, QEvent
+
+
+class MoonTitle(QWidget):
+    def __init__(self, host):
+        super().__init__(host)
+        self.host = host
+        self.setObjectName('moonHeader')
+        row = QHBoxLayout(self)
+        row.setContentsMargins(10, 6, 10, 6)
+        row.setSpacing(8)
+        row.addSpacing(106)
+        title = QLabel(host.windowTitle())
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        title.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        row.addWidget(title, 1)
+        for name, glyph, action in [('Minimise', '−', host.showMinimized),
+                                    ('Maximise', '□', self.toggle),
+                                    ('Close', '×', host.close)]:
+            btn = QPushButton(glyph)
+            btn.setObjectName('moon'+name)
+            btn.setAccessibleName(name)
+            btn.setToolTip(name)
+            btn.setFixedSize(30, 30)
+            btn.clicked.connect(action)
+            row.addWidget(btn)
+            if name == 'Maximise':
+                self.max_button = btn
+        host.installEventFilter(self)
+
+    def toggle(self):
+        if self.host.isMaximized():
+            self.host.showNormal()
+        else:
+            self.host.showMaximized()
+
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Type.WindowStateChange:
+            large = self.host.isMaximized()
+            label = 'Restore' if large else 'Maximise'
+            self.max_button.setText('❐' if large else '□')
+            self.max_button.setAccessibleName(label)
+            self.max_button.setToolTip(label)
+        return False
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.host.windowHandle().startSystemMove()
+
+    def mouseDoubleClickEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.toggle()
+
+
+class MoonFrame(QWidget):
+    def __init__(self, host, content):
+        super().__init__(host)
+        self.host = host
+        host.setWindowFlag(Qt.WindowType.FramelessWindowHint)
+        self.setMouseTracking(True)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(5, 5, 5, 5)
+        layout.setSpacing(0)
+        layout.addWidget(MoonTitle(host))
+        layout.addWidget(content, 1)
+
+    def edges(self, point):
+        if self.host.isMaximized():
+            return None
+        e = Qt.Edge
+        x = e.LeftEdge if point.x()<5 else e.RightEdge if point.x()>=self.width()-5 else None
+        y = e.TopEdge if point.y()<5 else e.BottomEdge if point.y()>=self.height()-5 else None
+        return x|y if x and y else x or y
+
+    def mouseMoveEvent(self, event):
+        edge = self.edges(event.pos())
+        c, e = Qt.CursorShape, Qt.Edge
+        if edge in (e.LeftEdge,e.RightEdge):
+            self.setCursor(c.SizeHorCursor)
+        elif edge in (e.TopEdge,e.BottomEdge):
+            self.setCursor(c.SizeVerCursor)
+        elif edge:
+            self.setCursor(c.SizeFDiagCursor if edge in (e.TopEdge|e.LeftEdge,e.BottomEdge|e.RightEdge) else c.SizeBDiagCursor)
+        else:
+            self.unsetCursor()
+
+    def leaveEvent(self, event):
+        self.unsetCursor()
+
+    def mousePressEvent(self, event):
+        edge = self.edges(event.pos())
+        if edge and event.button()==Qt.MouseButton.LeftButton:
+            self.host.windowHandle().startSystemResize(edge)
+
 class Window(QMainWindow):
     def __init__(self):
         super().__init__();self.setWindowTitle('PULSE • Apex');self.resize(1000,700);self.setMinimumSize(720,500);self.latest=None
-        root=QWidget();self.setCentralWidget(root);layout=QHBoxLayout(root);layout.setContentsMargins(18,18,18,18);layout.setSpacing(18)
+        root=QWidget();self.setCentralWidget(MoonFrame(self,root));layout=QHBoxLayout(root);layout.setContentsMargins(18,18,18,18);layout.setSpacing(18)
         nav=QVBoxLayout();layout.addLayout(nav);brand=QLabel('P U L S E');brand.setObjectName('brand');nav.addWidget(brand);nav.addWidget(QLabel('HEXANE DYNAMICS'));self.stack=QStackedWidget();layout.addWidget(self.stack,1);self.buttons=[];self.pages=[]
         for i,name in enumerate(['Overview','Hardware','Processes','Power','Storage','Network','Settings']):
             b=QPushButton(name);b.setCheckable(True);b.clicked.connect(lambda _,j=i:self.select(j));nav.addWidget(b);self.buttons.append(b)
@@ -257,5 +353,13 @@ class ProfileJob(QThread):
 def main():
     app=QApplication(sys.argv);app.setApplicationName('Pulse');app.setDesktopFileName('com.hexane.Pulse');app.setWindowIcon(QIcon(str(Path(__file__).with_name('pulse.svg'))));app.setOrganizationName('Hexane Dynamics');lock=QLockFile(str(Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.RuntimeLocation) or tempfile.gettempdir())/f'hexane-pulse-{os.getuid()}.lock'));
     if not lock.tryLock(100):return
-    app.setStyle('Fusion');app.setStyleSheet('''QWidget{background:#101012;color:#e5e8ed;font-size:14px} QLabel{background:transparent} QLabel#brand{font-size:25px;font-weight:800;color:#83cfff} QLabel#heading{font-size:30px;font-weight:700} QLabel#metric{font-size:32px;font-weight:700;color:#83cfff} QLabel#detail{background:#191b20;padding:18px;border-radius:14px;font-size:16px} QWidget#panel{background:#191b20;border-radius:14px} QPushButton{background:#202228;border:0;border-radius:9px;padding:13px;text-align:left;min-width:115px} QPushButton:checked{background:#203644;color:#83cfff} QLineEdit,QTableWidget{background:#191b20;border:1px solid #30343c;border-radius:8px;padding:8px} QHeaderView::section{background:#24272e;color:#ddd;padding:8px;border:0} QScrollArea{border:0} QPushButton:hover{background:#303640} QPushButton#profileCard{min-width:0;min-height:100px;text-align:center;font-weight:600} QPushButton:disabled{color:#60656c} QProgressBar{background:#30343c;border:0;border-radius:6px;text-align:center;min-height:16px} QProgressBar::chunk{background:#467f9e;border-radius:6px} QComboBox,QSpinBox{background:#202228;border:1px solid #353a42;border-radius:8px;padding:9px} QCheckBox{spacing:12px;padding:10px} QCheckBox::indicator{width:34px;height:18px;border-radius:9px;background:#444953} QCheckBox::indicator:checked{background:#83cfff;border:2px solid #467f9e} QTableWidget{alternate-background-color:#202329}''');w=Window();w.show();sys.exit(app.exec())
+    app.setStyle('Fusion');app.setStyleSheet('''QWidget{background:#121318;color:#F0F2F5;font-size:14px} QLabel{background:transparent} QLabel#brand{font-size:25px;font-weight:800;color:#C4CFE5} QLabel#heading{font-size:30px;font-weight:700} QLabel#metric{font-size:32px;font-weight:700;color:#C4CFE5} QLabel#detail{background:#1B1E26;padding:18px;border-radius:14px;font-size:16px} QWidget#panel{background:#1B1E26;border-radius:14px} QPushButton{background:#252832;border:0;border-radius:9px;padding:13px;text-align:left;min-width:115px} QPushButton:checked{background:#343844;color:#C4CFE5} QLineEdit,QTableWidget{background:#1B1E26;border:1px solid #343844;border-radius:8px;padding:8px} QHeaderView::section{background:#252832;color:#ddd;padding:8px;border:0} QScrollArea{border:0} QPushButton:hover{background:#404655} QPushButton#profileCard{min-width:0;min-height:100px;text-align:center;font-weight:600} QPushButton:disabled{color:#60656c} QProgressBar{background:#343844;border:0;border-radius:6px;text-align:center;min-height:16px} QProgressBar::chunk{background:#596783;border-radius:6px} QComboBox,QSpinBox{background:#252832;border:1px solid #343844;border-radius:8px;padding:9px} QCheckBox{spacing:12px;padding:10px} QCheckBox::indicator{width:34px;height:18px;border-radius:9px;background:#444953} QCheckBox::indicator:checked{background:#C4CFE5;border:2px solid #596783} QTableWidget{alternate-background-color:#202329} QPushButton:checked {background:#C4CFE5;color:#121318} QPushButton:checked:hover {background:#E1E8F6} QProgressBar {color:#F0F2F5}
+    QWidget#moonHeader {background:#1B1E26;border-bottom:1px solid #343844}
+    QWidget#moonHeader QLabel {font-size:14px;font-weight:700}
+    QWidget#moonHeader QPushButton {background:#343844;color:#F0F2F5;min-width:0;padding:0;text-align:center;font-size:17px;font-weight:600;border-radius:9px}
+    QWidget#moonHeader QPushButton:hover {background:#505666}
+    QWidget#moonHeader QPushButton:pressed {background:#424959}
+    QWidget#moonHeader QPushButton#moonClose:hover {background:#94364A}
+    QWidget#moonHeader QPushButton:focus {border:1px solid #C4CFE5}
+    ''');w=Window();w.show();sys.exit(app.exec())
 if __name__=='__main__':main()

@@ -1,10 +1,10 @@
 # HEXANE Lunar
 
-**2026.12.30.4** • Zorin OS 18 on x86-64 • GNOME Shell 46
+**2026.12.31.1** • Zorin OS 18 on x86-64 • GNOME Shell 46
 
 Lunar adds a moon-phase wallpaper, floating taskbar, desktop clock and media controls, Moon Grey styling, Orbit 4 notifications, animation controls and configurable Quick Settings. HEXANE Settings 3 includes PULSE Pro and Stats for Nerds. HEXANE Recovery is bundled.
 
-[Moon Grey R2 preview](MOON-GREY.md) · [Installation guide](#1-choose-the-recommended-layout) · [Before and after](#desktop-showcase) · [Press kit](LUNAR-PRESS.md) · [Report a bug](https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/issues)
+[Moon Grey R2](MOON-GREY.md) · [Installation guide](#1-choose-the-recommended-layout) · [Before and after](#desktop-showcase) · [Press kit](LUNAR-PRESS.md) · [Report a bug](https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/issues)
 
 ![HEXANE Lunar on Zorin OS with a moon-phase wallpaper and three floating taskbar sections](screenshots/desktop.webp)
 
@@ -20,7 +20,7 @@ Choose **Light** or **Dark** in Zorin Appearance. Lunar follows the system style
 
 [Download Lunar-Setup.pyz](https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/raw/refs/heads/main/Lunar-Setup.pyz) · [SHA256SUMS](https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/raw/refs/heads/main/Lunar-Setup.sha256)
 
-Open Terminal with **Ctrl + Alt + T**. Paste this whole block for version 2026.12.30.4. It installs curl if needed, downloads the installer to a versioned folder, checks its SHA-256 and opens Setup only if both checks pass. Run Setup as your normal desktop user.
+Open Terminal with **Ctrl + Alt + T**. Paste this whole block for version 2026.12.31.1. It installs curl if needed, downloads the installer to a versioned folder, checks its SHA-256 and opens Setup only if both checks pass. Run Setup as your normal desktop user.
 
 ```bash
 (
@@ -29,19 +29,21 @@ Open Terminal with **Ctrl + Alt + T**. Paste this whole block for version 2026.1
     sudo apt update
     sudo apt install -y curl
   fi
-  mkdir -p "$HOME/Downloads/HEXANE-2026.12.30.4"
-  cd "$HOME/Downloads/HEXANE-2026.12.30.4"
+  mkdir -p "$HOME/Downloads/HEXANE-2026.12.31.1"
+  cd "$HOME/Downloads/HEXANE-2026.12.31.1"
   curl -fL --retry 3 -o Lunar-Setup.pyz https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/raw/refs/heads/main/Lunar-Setup.pyz
-  echo 'd4621c6e7a19e40117ecf9e0a9ea1c982e5646b782c1bb0ea3938c1e1ca823dc  Lunar-Setup.pyz' | sha256sum -c -
+  echo 'e3eae1ae3b0cf8ffb072f7b3b068ba57075e40f4401f5a8f5d77cf49e772c802  Lunar-Setup.pyz' | sha256sum -c -
   /usr/bin/python3 -I Lunar-Setup.pyz --check
   /usr/bin/python3 -I Lunar-Setup.pyz
 )
 ```
 
+**Already on Moon Grey R2?** No reinstall is needed. Keep the original installer for rollback. Setup preserves existing apps. The repair command below only covers managed display files.
+
 **Already have Lunar?** Close the installer window and run the command below from your normal account. It updates managed display files and preserves local edits. Keep the Setup file that originally installed your apps for batch rollback. Sign out once if prompted.
 
 ```bash
-/usr/bin/python3 -I "$HOME/Downloads/HEXANE-2026.12.30.4/Lunar-Setup.pyz" --repair
+/usr/bin/python3 -I "$HOME/Downloads/HEXANE-2026.12.31.1/Lunar-Setup.pyz" --repair
 ```
 
 If you used a Light preview, run the same repair command. Preview 4 is built in. Retire the old preview updater after upgrading.
@@ -51,7 +53,7 @@ If you used a Light preview, run the same repair command. Preview 4 is built in.
 On compatible builds, use the commands below from the download directory to inspect the default profile and apply 15% background transparency. Open a fresh Terminal window afterward. This is separate from desktop setup and does not change other applications.
 
 ```bash
-cd "$HOME/Downloads/HEXANE-2026.12.30.4"
+cd "$HOME/Downloads/HEXANE-2026.12.31.1"
 /usr/bin/python3 -I Lunar-Setup.pyz --terminal --check
 /usr/bin/python3 -I Lunar-Setup.pyz --terminal --apply
 ```
@@ -102,12 +104,12 @@ This one-time adjustment refreshes the taskbar layout. The fix persists across r
 If you used the download commands above, reopen the same installer with this command.
 
 ```bash
-/usr/bin/python3 -I "$HOME/Downloads/HEXANE-2026.12.30.4/Lunar-Setup.pyz"
+/usr/bin/python3 -I "$HOME/Downloads/HEXANE-2026.12.31.1/Lunar-Setup.pyz"
 ```
 
 **Undo last install** reverses the most recent batch from this exact setup file. Keep it. Turn off Study Shield, restore any Sentinel policies, stop PULSE tracking, close apps and remove manually loaded browser extensions first. Undo retains system packages, downloads, user data and hidden .hexane-rollback- archives alongside retired paths. If installation stops, completed steps stay installed. Reopen the same file to retry missing components or undo. If you installed other components later, undo those first.
 
-Use `python3 -I Lunar-Setup.pyz --check` to verify offline. Rebuild with `python3 tools/build_setup.py` after building the core, then run `python3 tools/test_setup.py`. The suite wraps the 2026.12.30.4 core. The remaining instructions apply to the standalone core installer.
+Use `python3 -I Lunar-Setup.pyz --check` to verify offline. Rebuild with `python3 tools/build_setup.py` after building the core, then run `python3 tools/test_setup.py`. The suite wraps the 2026.12.30.4 core with Moon Grey R2 styling. The remaining instructions apply to the standalone core installer.
 
 ## Standalone desktop installer
 
