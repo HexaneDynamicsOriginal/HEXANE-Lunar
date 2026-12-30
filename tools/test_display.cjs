@@ -97,3 +97,53 @@ p.morph.light=false;
 p.clearPanel(fake,{w:1272,h:48});
 assert.equal(background.opacity,213);
 console.log('Tile stops and backing reset passed');
+
+// Exercise real transition callbacks with a controllable stage clock.
+const stage={};
+class Timeline {
+    constructor(opts){assert.equal(opts.actor,stage);this.d=opts.duration;this.cb={};}
+    connect(k,fn){this.cb[k]=fn;}
+    start(){this.running=true;}
+    stop(){this.running=false;}
+    get_progress(){return this.progress;}
+    frame(u){this.progress=u;this.cb['new-frame']();if(u===1)this.cb.completed();}
+}
+let now=0,tick;
+const clock={get_monotonic_time:()=>now,timeout_add:(_p,_d,fn)=>{tick=fn;return 12;},
+    Source:{remove:()=>{tick=null;}},SOURCE_CONTINUE:true,SOURCE_REMOVE:false};
+const shell={global:{stage},St,Main,GLib:clock,Clutter:{Timeline},console:{warn(){}},
+    Meta:{WindowType:{NORMAL:1},MaximizeFlags:{BOTH:3}}};
+const runtime=vm.runInNewContext(src.replace(/^import .+$/gm,'').replace(/^export /gm,'')+
+    '\n({Morph,maximizedOnDesktop})',shell);
+const win={located_on_workspace:()=>true,showing_on_its_workspace:()=>true,
+    get_window_type:()=>1,get_monitor:()=>0,get_maximized:()=>win.flags};
+for(const flags of [0,1,2,3]){
+    win.flags=flags;
+    assert.equal(runtime.maximizedOnDesktop(win,{}, {index:0}),flags===3);
+}
+const groups=[{x:5,w:100},{x:300,w:500},{x:1000,w:250}];
+for(const light of [false,true]){
+    const morph=new runtime.Morph(base);
+    Object.assign(morph,{light,animations:true});
+    const set=m=>morph.set(groups,1280,52,m);
+    set(false);set(true);
+    const first=morph.line;
+    assert.equal(first.d,320);
+    first.frame(.5);
+    const width=morph.blocks[0].width;
+    assert.ok(width>100&&width<203);
+    set(true);assert.equal(morph.line,first);
+    set(false);assert.equal(first.running,false);
+    first.frame(1);assert.equal(morph.t,.5);
+    morph.line.frame(1);assert.equal(morph.t,0);
+    set(true);morph.line.frame(1);
+    assert.equal(morph.blocks[0].width,1280);
+    set(false);morph.line.frame(.5);assert.equal(morph.t,.5);
+    morph.line.frame(1);assert.equal(morph.blocks[0].width,100);
+    shell.Clutter.Timeline=null;
+    set(true);now+=160000;assert.equal(tick(),true);assert.equal(morph.t,.5);
+    now+=160000;assert.equal(tick(),false);assert.equal(morph.t,1);
+    shell.Clutter.Timeline=Timeline;
+    morph.animations=false;set(false);assert.equal(morph.line,null);assert.equal(morph.t,0);
+}
+console.log('Maximise, restore, interruption, timed fallback and reduced motion passed');

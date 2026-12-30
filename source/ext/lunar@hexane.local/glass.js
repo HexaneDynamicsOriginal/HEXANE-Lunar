@@ -1,3 +1,4 @@
+import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
@@ -68,13 +69,16 @@ function panelControls(panel,monitor,ignore) {
     return {nodes,apps};
 }
 const transparent='background-color: transparent; background-image: none; background-gradient-start: transparent; background-gradient-end: transparent; border-color: transparent; box-shadow: none;';
-function openOnDesktop(w,ws,m) {
+function maximizedOnDesktop(w,ws,m) {
     if (!w || w.minimized || !w.located_on_workspace(ws) || !w.showing_on_its_workspace()) return false;
     const kind=w.get_window_type();
     if (![Meta.WindowType.NORMAL,Meta.WindowType.DIALOG,Meta.WindowType.MODAL_DIALOG,Meta.WindowType.UTILITY].includes(kind)) return false;
     if (w.is_override_redirect?.() || /desktopicons|rastersoft\.ding|^ding$|^xfdesktop$/i.test(w.get_wm_class?.()??'')) return false;
     if (w.skip_taskbar && kind===Meta.WindowType.NORMAL && !w.get_transient_for?.()) return false;
-    return w.get_monitor()===m.index;
+    if (w.get_monitor()!==m.index) return false;
+    // A normal window should not consume the transition before maximisation.
+    return w.get_maximized ? w.get_maximized()===Meta.MaximizeFlags.BOTH :
+        !!(w.maximized_horizontally && w.maximized_vertically);
 }
 
 // Use the monitor edge once, even when Zorin already insets the panel.
@@ -138,6 +142,10 @@ class Morph {
         });
     }
     stop() {
+        if (this.tick) {
+            GLib.Source.remove(this.tick);
+            this.tick=0;
+        }
         if (this.line) {
             const timeline=this.line;
             this.line=null;
@@ -152,25 +160,37 @@ class Morph {
         const start=this.t;
         this.stop();
         const instant=this.target===null || !this.groups || Math.abs(goal-start)<0.005 ||
-            St.Settings?.get?.()?.enable_animations===false;
+            (this.animations??St.Settings.get().enable_animations)===false;
         this.target=goal;
         if (instant) {this.t=goal;this.paint();return;}
+        const duration=Math.max(120,Math.round((this.opts.speed??320)*Math.abs(goal-start)));
+        const advance=u=>{
+            this.t=start+(goal-start)*u*u*(3-2*u);
+            this.paint();
+        };
+        // The stage stays mapped when the Zorin panel reallocates its children.
         try {
-            const line=this.line=new Clutter.Timeline({actor:this.area,duration:Math.max(95,Math.round((this.opts.speed??320)*Math.abs(goal-start)))});
+            const line=this.line=new Clutter.Timeline({actor:global.stage,duration});
             line.connect('new-frame',()=>{
-                if (this.line!==line) return;
-                const u=line.get_progress();
-                this.t=start+(goal-start)*u*u*(3-2*u);
-                this.paint();
+                if (this.line===line) advance(line.get_progress());
             });
             line.connect('completed',()=>{
                 if (this.line!==line) return;
                 this.line=null;
-                this.t=goal;
-                this.paint();
+                advance(1);
             });
             line.start();
-        } catch (_) {this.stop();this.t=goal;this.paint();}
+        } catch (e) {
+            this.stop();
+            console.warn('Lunar panel timeline unavailable, using timed frames: '+e);
+            const since=GLib.get_monotonic_time();
+            this.tick=GLib.timeout_add(GLib.PRIORITY_DEFAULT,16,()=>{
+                const u=Math.min(1,(GLib.get_monotonic_time()-since)/(duration*1000));
+                if (u>=1) this.tick=0;
+                advance(u);
+                return u>=1?GLib.SOURCE_REMOVE:GLib.SOURCE_CONTINUE;
+            });
+        }
     }
 }
 
@@ -186,6 +206,16 @@ export class Panel {
         this.morph=new Morph(this.base);
         this.morph.opts=h.options??{};
         const ui=new Gio.Settings({schema_id:'org.gnome.desktop.interface'});
+        const syncMotion=()=>{
+            this.morph.animations=ui.get_boolean('enable-animations');
+            if(!this.morph.animations && this.morph.target!==null){
+                this.morph.stop();
+                this.morph.t=this.morph.target;
+                this.morph.paint();
+            }
+        };
+        h.hook(ui,'changed::enable-animations',syncMotion);
+        syncMotion();
         const syncScheme=()=>{
             this.morph.light=ui.get_string('color-scheme')!=='prefer-dark';
             if (this.morph.width) {
@@ -211,7 +241,7 @@ export class Panel {
         h.hook(Main.overview,'hidden',()=>this.update());
         h.hook(global.display,'notify::focus-window',()=>this.soon());
         h.hook(global.workspace_manager,'active-workspace-changed',()=>this.soon());
-        for (const sig of ['map','destroy','size-change','unminimize','minimize'])
+        for (const sig of ['map','destroy','size-change','size-changed','unminimize','minimize'])
             h.hook(global.window_manager,sig,(_wm,actor)=>{
                 if (sig==='destroy' && actor?.meta_window) this.closing.add(actor.meta_window);
                 if (sig==='map' && actor?.meta_window?.get_window_type()===Meta.WindowType.NORMAL)
@@ -363,7 +393,7 @@ export class Panel {
                 if(this.iconJob)this.h.forget(this.iconJob);
                 this.iconJob=this.h.later(420,()=>{
                     this.iconJob=0;
-                    if(!this.base.visible || !this.base.mapped || this.morph.line)return;
+                    if(!this.base.visible || !this.base.mapped || this.morph.line||this.morph.tick)return;
                     const found=new Set();
                     for(const {icon,app,button} of apps)safely(()=>{
                         if(!app?.get_windows || !icon.mapped)return;
@@ -464,7 +494,8 @@ export class Panel {
         this.resetCenter();
         for (const a of [...this.direct.keys()]) this.unwatch(a);
         this.morph.stop();
-        this.morph.target=null;
+        // Keep the last visible state through overview/launcher hand-offs.
+        this.morph.target=this.morph.groups?this.morph.t:null;
         for (const [a,v] of this.styles) safely(()=>{if(a.get_style()===v.newStyle) a.set_style(v.old);});
         this.styles.clear();
         this.restoreBackings();
@@ -532,7 +563,7 @@ export class Panel {
             if (layout) {
                 const ws=global.workspace_manager.get_active_workspace();
                 const windows=ws.list_windows?.()??global.get_window_actors().map(a=>a.meta_window);
-                const joined=windows.some(w=>!this.closing.has(w) && openOnDesktop(w,ws,m));
+                const joined=windows.some(w=>!this.closing.has(w) && maximizedOnDesktop(w,ws,m));
                 this.drawDirect(panel,m,r,layout,joined);
                 return;
             }
@@ -552,7 +583,7 @@ export class Panel {
         const ws=global.workspace_manager.get_active_workspace();
         const windows=ws.list_windows?.()??global.get_window_actors().map(a=>a.meta_window);
         const merged=windows.some(w=>{
-            if (this.closing.has(w) || !openOnDesktop(w,ws,m)) return false;
+            if (this.closing.has(w) || !maximizedOnDesktop(w,ws,m)) return false;
             const actor=w.get_compositor_private?.();
             return !actor || (actor.visible && actor.opacity!==0);
         });
