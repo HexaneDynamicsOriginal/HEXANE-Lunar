@@ -57,20 +57,41 @@ def angle(t):
         -.031*s(m+p)-.020*s(2*m))
     return math.radians(delta%360)
 
+def valid_phase(path):
+    import gi
+    gi.require_version('GdkPixbuf','2.0')
+    from gi.repository import GdkPixbuf,GLib
+    try:
+        if path.is_symlink() or not path.is_file():return False
+        with path.open('rb') as f:
+            if f.read(2)!=bytes.fromhex('ffd8'):return False
+            f.seek(-2,2)
+            if f.read()!=bytes.fromhex('ffd9'):return False
+        if GdkPixbuf.Pixbuf.get_file_info(str(path))[1:]!=(3840,2160):return False
+        return GdkPixbuf.Pixbuf.new_from_file(str(path)) is not None
+    except (GLib.Error,OSError,ValueError):
+        return False
+
 def selene(home):
     import subprocess
     work=home/'selene-v1'
     bucket=int(time.time()//21600)
     file=work/('luna-%d.jpg'%bucket)
-    if not file.exists():
-        temp=work/'pending.jpg'
+    previous=work/('luna-%d.jpg'%(bucket-1))
+    if not valid_phase(file):
         try:
-            with (work/'relief').open('rb') as inp:
-                subprocess.run([str(work/'render'),str(angle(bucket*21600+10800)),str(temp)],stdin=inp,check=True,timeout=35)
-            os.replace(temp,file)
-        finally:temp.unlink(missing_ok=True)
-    for p in work.glob('luna-*.jpg'):
-        if p.name[5:-4].isdigit() and int(p.name[5:-4]) not in (bucket,bucket-1):p.unlink(missing_ok=True)
+            with tempfile.NamedTemporaryFile(dir=work,suffix='.jpg',delete=False) as tmp:
+                temp=Path(tmp.name)
+            try:
+                with (work/'relief').open('rb') as inp:
+                    subprocess.run([str(work/'render'),str(angle(bucket*21600+10800)),str(temp)],stdin=inp,check=True,timeout=35)
+                if not valid_phase(temp):raise ValueError('Invalid Selene JPEG')
+                with temp.open('rb') as f:os.fsync(f.fileno())
+                os.replace(temp,file)
+            finally:temp.unlink(missing_ok=True)
+        except (OSError,ValueError,subprocess.SubprocessError):
+            if valid_phase(previous):return previous
+            raise
     return file
 
 def save(p,b):
@@ -139,6 +160,14 @@ def appearance(reset=False):
         pick=min(hues,key=lambda k:abs((h-hues[k]+180)%360-180))
         change(ui,'accent-color',pick if not reset and prefs.get('accent',True) else None)
     Gio.Settings.sync()
+    # Only prune after preferences are committed. A failed update must
+    # leave the last selected image available for the next login.
+    if uri:
+        keep={g.get_string(key) for g,key in ((bg,'picture-uri'),(bg,'picture-uri-dark'),(screen,'picture-uri'))
+              if g.props.settings_schema.has_key(key)}
+        for old in file.parent.glob('luna-*.jpg'):
+            if old.stem[5:].isdigit() and int(old.stem[5:])<int(file.stem[5:])-1 and old.as_uri() not in keep:
+                old.unlink(missing_ok=True)
     if history:save(marker,json.dumps(history).encode())
     else:marker.unlink(missing_ok=True)
     return rgb

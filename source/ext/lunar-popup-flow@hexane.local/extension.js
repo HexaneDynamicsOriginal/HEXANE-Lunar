@@ -157,7 +157,8 @@ function polish(owner){
         }
         owner.off.push(clear);
         listen(a,'motion-event',(box,event)=>{
-            let node=event.get_source?.()??global.stage.get_event_actor(event);
+            let node=global.stage.get_event_actor?.(event)??event.get_source?.();
+            if (!node || !box.contains(node)) {clear();return Clutter.EVENT_PROPAGATE;}
             while(node&&node!==box&&!(node instanceof St.Button))node=node.get_parent();
             if(!node||node===box||prefs().highlights===false){clear();return Clutter.EVENT_PROPAGATE;}
             const [x]=event.get_coords(),[left]=node.get_transformed_position(),[w]=node.get_transformed_size();
@@ -175,6 +176,8 @@ function polish(owner){
     for(const signal of ['map','destroy','size-changed']){
         try{
             listen(global.window_manager,signal,(_wm,a)=>{
+                // Motion owns map and resize when enabled. Never retune its curves.
+                if(signal!=='destroy'&&Main.extensionManager?.lookup('lunar-motion@hexane.local')?.stateObj?.token)return;
                 if(!a?.meta_window||Main.sessionMode.isLocked||!St.Settings.get().enable_animations||
                     a.meta_window.get_window_type()!==Meta.WindowType.NORMAL||prefs().spring===false)return;
                 for(const prop of ['scale-x','scale-y']){

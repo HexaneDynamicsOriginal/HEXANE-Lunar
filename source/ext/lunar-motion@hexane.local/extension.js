@@ -93,10 +93,16 @@ export default class LunarMotion extends Extension {
             if(!this.animate||!normal(a)||session()?.options?.spring===false)return;
             // GNOME 46 awaits the overview before installing its transitions.
             const w=a.meta_window;
+            let retries=3;
             const tune=()=>{
                 if(!this.animate||w.get_compositor_private()!==a||Main.overview.visible)return;
                 const d=this.prefs.get_int('duration');
-                curve(a,['scale-x','scale-y'],E.EASE_OUT_BACK,d);
+                const ready=curve(a,['scale-x','scale-y'],E.EASE_OUT_BACK,d);
+                if(!ready && retries>0){
+                    retries--;
+                    this.later(Symbol("open"),16,tune);
+                    return;
+                }
                 curve(a,['opacity'],E.EASE_OUT_CUBIC,d);
             };
             this.later(Symbol('open'),0,tune);
