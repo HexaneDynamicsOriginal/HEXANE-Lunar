@@ -77,6 +77,19 @@ function openOnDesktop(w,ws,m) {
     return w.get_monitor()===m.index;
 }
 
+// Use the monitor edge once, even when Zorin already insets the panel.
+// Only extend into small outer margins, never across a second monitor.
+function panelFrame(r,m,height,t) {
+    const margin=d=>d>=0 && d<=18?Math.round(d):0;
+    const bottom=margin(m.y+m.height-r.y-r.h);
+    const left=margin(r.x-m.x), right=margin(m.x+m.width-r.x-r.w);
+    const gap=Math.round(r.h*5/52*(1-t));
+    const h=Math.round(r.h*(1+((height??48)/52-1)*(1-t))+bottom*t);
+    const y=r.y+r.h+bottom-gap-h;
+    return {x:r.x-left,y,w:r.w+left+right,h,left,
+        shift:Math.round(y-r.y+(h-r.h)/2)};
+}
+
 class Morph {
     constructor(base) {
         this.opts={};this.t=0;
@@ -94,7 +107,10 @@ class Morph {
         this.onLayout?.();
     }
     layout() {
-        const w=this.width,h=this.height,t=this.t,g=this.groups;
+        const t=this.t,g=this.groups;
+        const box=this.room?panelFrame(this.rect,this.monitor,this.opts.height,t):null;
+        this.bounds=box;
+        const w=box?.w??this.width,h=box?.h??this.height;
         if (!g || t>=1) {
             const [first,b,c]=this.blocks;
             b.hide();c.hide();
@@ -104,16 +120,14 @@ class Morph {
             first.show();
             return;
         }
-        // At 125% scale, 48 stage units are 60 physical pixels.
-        const bottom=this.room?Math.round(h*(10-((this.opts.height??48)-48)/2)/52*(1-t)):Math.round(Math.min(6,h*.09)*(1-t));
-        const extra=this.room?Math.round(h*(6+((this.opts.height??48)-48)/2)/52*(1-t)):0;
-        const gap=this.room?0:bottom;
-        const depth=h+extra-gap-bottom;
+        const gap=box?0:Math.round(Math.min(6,h*.09)*(1-t));
+        const depth=h-2*gap;
+        const offset=box?.left??0;
         const alpha=(((this.opts.joined??80)*t+(this.opts.opacity??(this.room?72:80))*(1-t))/100).toFixed(3);
-        const edges=[0,(g[0].x+g[0].w+g[1].x)/2,(g[1].x+g[1].w+g[2].x)/2,w];
+        const edges=[0,offset+(g[0].x+g[0].w+g[1].x)/2,offset+(g[1].x+g[1].w+g[2].x)/2,w];
         this.blocks.forEach((block,i)=>{
-            const l=Math.round(g[i].x*(1-t)+edges[i]*t);
-            const r=Math.round((g[i].x+g[i].w)*(1-t)+edges[i+1]*t);
+            const l=Math.round((offset+g[i].x)*(1-t)+edges[i]*t);
+            const r=Math.round((offset+g[i].x+g[i].w)*(1-t)+edges[i+1]*t);
             const radius=Math.round(Math.min((depth)/2,(r-l)/2)*(1-t));
             frame(block,l,gap,Math.max(1,r-l),depth);
             const style='background-color: rgba(14,16,22,'+alpha+'); border-radius: '+radius+'px; border: 1px solid rgba(234,239,250,'+(0.22*(1-t)).toFixed(3)+');';
@@ -291,14 +305,12 @@ export class Panel {
         return {slots,bins,dx};
     }
     lift() {
-        if (!this.morph.room || !this.roomRect) return;
-        const r=this.roomRect;
-        const open=(1-this.morph.t)*r.h/52;
-        const extra=Math.round((6+((this.morph.opts.height??48)-48)/2)*open);
-        frame(this.base,r.x,r.y-extra,r.w,r.h+extra);
+        if (!this.morph.room || !this.morph.bounds) return;
+        const box=this.morph.bounds;
+        frame(this.base,box.x,box.y,box.w,box.h);
         for (const [a,v] of this.direct) {
             // Keep input and paint on the same native actor.
-            const y=v.originalY-Math.round(8*open);
+            const y=v.originalY+box.shift;
             if (a.translation_y!==y) a.translation_y=y;
             v.lifted=y;
         }
@@ -316,7 +328,8 @@ export class Panel {
         else if (this.anchor!==anchor) Main.uiGroup.set_child_below_sibling(this.base,anchor);
         this.anchor=anchor;
         this.clearPanel(panel,r);
-        this.roomRect=r;
+        this.morph.rect=r;
+        this.morph.monitor=m;
         this.morph.room=true;
         this.merged=merged;
         this.morph.set(layout.bins,r.w,r.h,merged);
@@ -427,7 +440,7 @@ export class Panel {
     }
     restore() {
         this.morph.room=false;
-        this.roomRect=null;
+        this.morph.bounds=null;
         this.resetCenter();
         for (const a of [...this.direct.keys()]) this.unwatch(a);
         this.morph.stop();

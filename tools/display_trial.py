@@ -17,6 +17,10 @@ BASE = {
 }
 
 
+# Permit the exact prior trial on upgrades and rollback.
+PRIOR = {'ext/lunar@hexane.local/glass.js': '35dbcbe4c60017ed6f548d1dda7efa8e97a0b30f33639a852e0156cb2deae8d3'}
+
+
 def change(core, originals, candidates, mode):
     need, sha, read = (core[k] for k in ('need','sha','read'))
     record = core['B']
@@ -32,7 +36,8 @@ def change(core, originals, candidates, mode):
         old, new = originals[name], candidates[name]
         need(sha(old)==expected, 'Wrong baseline archive for '+name)
         entry = info['files'].get(name)
-        need(entry and entry[1]==sha(current) and current in (old,new),
+        need(entry and entry[1]==sha(current) and current is not None and
+             (current in (old,new) or sha(current)==PRIOR.get(name)),
              'Local changes or missing component, stopping before writing '+name)
         target = old if mode=='--undo' else new
         if target!=current:
