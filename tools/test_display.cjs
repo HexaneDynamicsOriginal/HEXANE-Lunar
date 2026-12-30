@@ -61,3 +61,21 @@ for (const x of [0,-1280]){
     assert.equal(p.morph.blocks[0].height,52);
 }
 console.log('Inset, animated centering and monitor edge checks passed');
+
+const quick=fs.readFileSync(__dirname+'/../source/ext/quick-colours@hexane.local/extension.js','utf8');
+const palette=vm.runInNewContext(quick.slice(quick.indexOf('function rgb'),quick.indexOf('export default'))+'\npalette');
+const defaults=[true,'#17181D','#C4C7D0',94];
+const custom=[true,'#211D2A','#D4BEFF',93];
+assert.match(palette(defaults,true).panel,/243,245,250/);
+assert.match(palette(defaults,false).panel,/23,24,29/);
+assert.equal(palette(custom,true).panel,palette(custom,false).panel);
+assert.equal(palette([false,...defaults.slice(1)],true),null);
+for (const light of [true,false,true,false]){
+    p.morph.light=light;
+    for (const t of [0,.5,1]){
+        p.morph.t=t;
+        p.morph.paint();
+        assert.ok(p.morph.blocks[0].style.includes(light?'243,245,250':'14,16,22'));
+    }
+}
+console.log('Day/night panel, default and custom palette checks passed');

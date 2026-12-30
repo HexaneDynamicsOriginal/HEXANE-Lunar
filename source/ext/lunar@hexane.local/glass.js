@@ -108,6 +108,8 @@ class Morph {
     }
     layout() {
         const t=this.t,g=this.groups;
+        const tint=this.light?'243,245,250':'14,16,22';
+        const line=this.light?'46,54,69':'234,239,250';
         const box=this.room?panelFrame(this.rect,this.monitor,this.opts.height,t):null;
         this.bounds=box;
         const w=box?.w??this.width,h=box?.h??this.height;
@@ -115,7 +117,7 @@ class Morph {
             const [first,b,c]=this.blocks;
             b.hide();c.hide();
             frame(first,0,0,w,h);
-            const joined='border-radius: 0px; border-width: 0px;'+(this.opts.joined && this.opts.joined!==80?' background-color: rgba(14,16,22,'+(this.opts.joined/100)+');':'');
+            const joined='border-radius: 0px; border-width: 0px; background-color: rgba('+tint+','+((this.opts.joined??80)/100)+');';
             if (first.get_style()!==joined) first.set_style(joined);
             first.show();
             return;
@@ -130,7 +132,7 @@ class Morph {
             const r=Math.round((offset+g[i].x+g[i].w)*(1-t)+edges[i+1]*t);
             const radius=Math.round(Math.min((depth)/2,(r-l)/2)*(1-t));
             frame(block,l,gap,Math.max(1,r-l),depth);
-            const style='background-color: rgba(14,16,22,'+alpha+'); border-radius: '+radius+'px; border: 1px solid rgba(234,239,250,'+(0.22*(1-t)).toFixed(3)+');';
+            const style='background-color: rgba('+tint+','+alpha+'); border-radius: '+radius+'px; border: 1px solid rgba('+line+','+(0.22*(1-t)).toFixed(3)+');';
             if (block.get_style()!==style) block.set_style(style);
             block.show();
         });
@@ -182,6 +184,13 @@ export class Panel {
         this.note('waiting for panel');
         this.morph=new Morph(this.base);
         this.morph.opts=h.options??{};
+        const ui=new Gio.Settings({schema_id:'org.gnome.desktop.interface'});
+        const syncScheme=()=>{
+            this.morph.light=ui.get_string('color-scheme')!=='prefer-dark';
+            if (this.morph.width) this.morph.paint();
+        };
+        h.hook(ui,'changed::color-scheme',syncScheme);
+        syncScheme();
         this.morph.onLayout=()=>{this.lift();this.allocate();};
         this.closing=new WeakSet();
         this.center=null;
