@@ -266,7 +266,7 @@ def gui():
         l.get_style_context().add_class(style)
         return l
     def add(widget):box.pack_start(widget,False,False,0)
-    add(label('HEXANE     /     LUNAR                                     2026.12.30.3','brand'))
+    add(label('HEXANE     /     LUNAR                                     2026.12.30.4','brand'))
     add(label('Choose your desktop','title'))
     add(label('Existing apps are protected. Missing packages may require your password.'))
     scroll=Gtk.ScrolledWindow()
@@ -378,12 +378,17 @@ if __name__=='__main__':
                 unpack(P(d))
                 run(sys.executable,'-I',P(d)/'core.pyz','--list')
                 run(sys.executable,'-I',P(d)/'synapse.pyz','--check')
-                print('Verified Lunar Setup 2026.12.30.3')
+                print('Verified Lunar Setup 2026.12.30.4')
         elif sys.argv[1:]==['--repair']:
             require(os.getuid()!=0,'Run as your desktop user without sudo.')
             with tempfile.TemporaryDirectory() as d:
                 unpack(P(d))
                 print(run(PY,'-I',P(d)/'core.pyz','--repair').strip())
+        elif len(sys.argv)==3 and sys.argv[1]=='--terminal' and sys.argv[2] in ('--check','--apply','--undo'):
+            require(os.getuid()!=0,'Run as your desktop user without sudo.')
+            with tempfile.TemporaryDirectory() as d:
+                unpack(P(d))
+                print(run(PY,'-I',P(d)/'app_glass.py',sys.argv[2]).strip())
         elif len(sys.argv)==1:
             require(os.getuid()!=0,'Run as your desktop user without sudo.')
             gui()

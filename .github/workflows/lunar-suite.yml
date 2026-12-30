@@ -1,4 +1,4 @@
-name: Publish Lunar 2026.12.30.3
+name: Publish Lunar 2026.12.30.4
 on:
   push:
     branches: [main]
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency: lunar-suite-2026-12-30-3
+concurrency: lunar-suite-2026-12-30-4
 jobs:
   verify:
     if: github.repository == 'HexaneDynamicsOriginal/HEXANE-Lunar' && github.ref == 'refs/heads/main'
@@ -20,7 +20,7 @@ jobs:
           set -eo pipefail
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
           gh api "repos/$GITHUB_REPOSITORY/tarball/main" | tar -xz --strip-components=1
-          echo 'f5e94ae5a37fc6e23f345d49ff856215d4056fe54a729c44dbd1bc0a3101af1f  Lunar-Installer.pyz' | sha256sum -c -
+          echo 'f90f84baeffb4f1c4ee1663bd30480dc876f68aa9927dc65f06bedcc92f52049  Lunar-Installer.pyz' | sha256sum -c -
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
       - name: Verify shipped files and run offline checks
         run: |
@@ -30,10 +30,12 @@ jobs:
           python3 tools/test_cli.py
           node tools/test_display.cjs
           python3 tools/test_display_repair.py
+          /usr/bin/python3 -I tools/test_light.py
+          /usr/bin/python3 -I tools/test_app_glass.py
           python3 tools/test_apps.py
           python3 tools/test_setup.py
           python3 tools/build_setup.py
-          echo 'c03e6ef25c9ca75c466f9b2b9eb1a15e183ec222e3834e6fb1dc6d76ff61343f  Lunar-Setup.pyz' | sha256sum -c -
+          echo 'd4621c6e7a19e40117ecf9e0a9ea1c982e5646b782c1bb0ea3938c1e1ca823dc  Lunar-Setup.pyz' | sha256sum -c -
   publish:
     needs: verify
     permissions:
@@ -48,19 +50,19 @@ jobs:
           set -eo pipefail
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
           gh api "repos/$GITHUB_REPOSITORY/tarball/main" | tar -xz --strip-components=1
-          echo 'f5e94ae5a37fc6e23f345d49ff856215d4056fe54a729c44dbd1bc0a3101af1f  Lunar-Installer.pyz' | sha256sum -c -
+          echo 'f90f84baeffb4f1c4ee1663bd30480dc876f68aa9927dc65f06bedcc92f52049  Lunar-Installer.pyz' | sha256sum -c -
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
       - name: Publish the verified installer once
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           export GH_REPO="$GITHUB_REPOSITORY"
-          tag=v2026.12.30.3
+          tag=v2026.12.30.4
           if gh release view "$tag" >/dev/null 2>&1; then exit 0; fi
-          echo 'c03e6ef25c9ca75c466f9b2b9eb1a15e183ec222e3834e6fb1dc6d76ff61343f  Lunar-Setup.pyz' | sha256sum -c -
+          echo 'd4621c6e7a19e40117ecf9e0a9ea1c982e5646b782c1bb0ea3938c1e1ca823dc  Lunar-Setup.pyz' | sha256sum -c -
           sha256sum Lunar-Setup.pyz > SHA256SUMS
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
           gh release create "$tag" --target main --latest \
-            --title 'HEXANE Lunar 2026.12.30.3' \
-            --notes 'Native taskbar rendering, tighter spacing, wallpaper recovery and Quick Settings hover glow. Existing managed desktop users can run Setup with --repair. Download Lunar-Setup.pyz. Run /usr/bin/python3 -I ~/Downloads/Lunar-Setup.pyz as your desktop user in Zorin OS 18 (GNOME 46, x86-64). Choose the components, review packages and approve installation. Sign out once if prompted. Internet is needed for companion dependencies. Study Shield is optional and can close apps when activated. [Guide and rollback](https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/blob/v2026.12.30.3/README.md) · [Android companion](https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/releases/tag/synapse-v1.0-rc1)' \
+            --title 'HEXANE Lunar 2026.12.30.4' \
+            --notes 'Light and dark taskbar and menu styling, clock layout fix, maximise and restore animations, and optional GNOME Terminal transparency. Existing managed desktop users can run Setup with --repair. Download Lunar-Setup.pyz. Run /usr/bin/python3 -I ~/Downloads/Lunar-Setup.pyz as your desktop user in Zorin OS 18 (GNOME 46, x86-64). Choose the components, review packages and approve installation. Sign out once if prompted. Internet is needed for companion dependencies. Study Shield is optional and can close apps when activated. [Guide and rollback](https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/blob/v2026.12.30.4/README.md) · [Android companion](https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/releases/tag/synapse-v1.0-rc1)' \
             Lunar-Setup.pyz SHA256SUMS

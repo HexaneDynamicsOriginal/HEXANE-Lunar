@@ -14,7 +14,8 @@ def archive(files):
 def collect(folder,names):
     return {n:(apps/folder/n).read_bytes() for n in names.split()}
 
-payload={'core.pyz':(root/'Lunar-Installer.pyz').read_bytes(),
+payload={'app_glass.py':(root/'tools/app_glass.py').read_bytes(),
+         'core.pyz':(root/'Lunar-Installer.pyz').read_bytes(),
          'pulse.pyz':(root/'source/Hexane-Pulse-Apex.pyz').read_bytes(),
          'sentinel.py':(root/'optional/hexane-sentinel-2.py').read_bytes(),
          'synapse.pyz':archive(collect('Synapse/Desktop','__main__.py bridge.py engine.py interlock.svg launch.py main.py media_link.py media_probe.py model.py requirements.txt synapse_relay.py')),

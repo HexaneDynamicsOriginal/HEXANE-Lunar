@@ -296,15 +296,42 @@ DISPLAY_DEC30 = {
 }
 TRIAL_GLASS = '35dbcbe4c60017ed6f548d1dda7efa8e97a0b30f33639a852e0156cb2deae8d3'
 
+# Only accept exact shipped display payloads, including the VM previews.
+DISPLAY_LIGHT = {
+    "ext/lunar@hexane.local/desk.js": [
+        "9220c71a42ce6e440b8ca50b70e61aeb69af2af5b86be25bf6a5d56924c60afe",
+        "9c5652af3294c35bdf62680171c1b4666582bf6a9141fe4f3fe9b52819e63319"
+    ],
+    "ext/lunar@hexane.local/glass.js": [
+        "dedcfb35c3cb72b62c881b29cb7194402835c108522dd79979701f747a031aa6",
+        "b95e21bcc684c1df579dad1d6a550a2b8b102423d490f66d1418d7a4f346f17d",
+        "9518e19a1759c0e26dea1b44121ba9b2adcd9201f9b7840eb2f2fa6930b3dbc1"
+    ],
+    "ext/moon-grey@hexane.local/extension.js": [
+        "d2cb044e9d5ce2dd27cf2e8e3282820cb3f4ae1b455d2d808d7c97fb580cdc17",
+        "53b27413a467bea6b0e023c3370bc161d09f6aef895d93f2da41b9f8f17cdcc8"
+    ],
+    "ext/moon-grey@hexane.local/stylesheet.css": [
+        "36950b1c2bf5ed16d347d353a5c2199a27860571c4666859ef6c796d4bf598b8",
+        "bd177b9cfa9456672e0bb89bcedac8b7a5edc4cb04b2b8a592eb6acd123984f8",
+        "f3c29da7c3aa0fda8ec75f34250744df24df868bdf91026a18b65dbced88a65b"
+    ],
+    "ext/quick-colours@hexane.local/extension.js": [
+        "2635c2fa96280b865378eb541b164402533dfc94e6c8bf4bf419a271e6676316",
+        "a63ea56487ae132ffa607469fa98bcbd986dc7dc47f28c382bcbf903672fc634"
+    ]
+}
+
 def repair(files,version):
     raw=read(B)
     need(raw,'No Lunar installation record. Use --install on a fresh Zorin account.')
     m=json.loads(raw)
     need(m['roots']==[str(p) for p in (C,D,S)],'Different install location.')
-    need(version=='2026.12.30.3' and m['version'] in ('2026.12.29.1','2026.12.29.2','2026.12.30.1',version),
+    need(version=='2026.12.30.4' and m['version'] in ('2026.12.29.1','2026.12.29.2','2026.12.30.1','2026.12.30.3',version),
          'Unsupported Lunar version for display repair.')
     changes=[]
-    sources = dict(DISPLAY_DEC30)
+    sources = {n:hashes[0] for n,hashes in DISPLAY_LIGHT.items()}
+    sources.update(DISPLAY_DEC30)
     if m['version'].startswith('2026.12.29.'):
         sources.update(DISPLAY_BASE)
     for n,base in sources.items():
@@ -320,7 +347,7 @@ def repair(files,version):
                 need(current.startswith(prefix) and current.endswith(b'\n') and
                      sha(current[len(prefix):-1])==base,'Edited stylesheet preserved: '+n)
         elif current!=target:
-            known=sha(current)==base
+            known=sha(current)==base or sha(current) in DISPLAY_LIGHT.get(n,())
             if n=='ext/lunar@hexane.local/glass.js':
                 known=known or sha(current) in (DISPLAY_DEC30[n],TRIAL_GLASS)
             if n.endswith('/metadata.json'):

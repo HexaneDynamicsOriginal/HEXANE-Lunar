@@ -1,3 +1,4 @@
+import Gio from 'gi://Gio';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import GLib from 'gi://GLib';
@@ -10,18 +11,28 @@ function ink(a){
     const [r,g,b]=a.map(x=>x<=10?x/3294.6:((x/255+.055)/1.055)**2.4);
     return .2126*r+.7152*g+.0722*b>.179?'#000000':'#ffffff';
 }
-function palette([on,bg,accent,alpha]){
+function palette([on,bg,accent,alpha],light=false){
+    // Derive the daylight colours without changing the user's stored preset.
+    if(light && bg.toUpperCase()==='#17181D' && accent.toUpperCase()==='#C4C7D0'){
+        bg='#F3F5FA';
+        accent='#44526A';
+    }
     if(!on||![bg,accent].every(x=>/^#[0-9a-f]{6}$/i.test(x)))return null;
     const back=rgb(bg),active=rgb(accent),fg=ink(back);
     const towards=rgb(fg);
-    const paint=(a,o=1)=>'background-image:none;background-color:rgba('+a.join(',')+','+o+');color:'+ink(a)+';';
+    const paint=(a,o=1,tile=false)=>{
+        const fill='rgba('+a.join(',')+','+o+')';
+        // Zorin can style a checked tile with a separate gradient layer.
+        const stops=light&&tile?'background-gradient-start:'+fill+';background-gradient-end:'+fill+';':'';
+        return 'background-image:none;background-color:'+fill+';'+stops+'color:'+ink(a)+';';
+    };
     const surface=mix(back,towards,.105);
     return {
         panel:paint(back,Math.max(.65,Math.min(1,alpha/100)))+'border-color:rgba('+towards.join(',')+',0.19);',
-        button:(checked,hover)=>paint(hover?mix(checked?active:surface,checked?rgb(ink(active)):towards,.09):checked?active:surface),
+        button:(checked,hover)=>paint(hover?mix(checked?active:surface,checked?rgb(ink(active)):towards,.09):checked?active:surface,1,true),
         slider:'-barlevel-active-background-color:'+accent+';-barlevel-background-color:rgb('+mix(back,towards,.22).join(',')+');color:'+fg+';',
-        pulse:paint(mix(back,[0,0,0],.18)),bar:'background-color:'+accent+';',
-        brand:'color:'+accent+';',track:'background-color:rgb('+mix(back,towards,.22).join(',')+');'
+        pulse:paint(mix(back,[0,0,0],light ? .07 : .18)),bar:'background-color:'+accent+';',
+        reading:'color:'+fg+';',brand:'color:'+(light?fg:accent)+';',track:'background-color:rgb('+mix(back,towards,.22).join(',')+');'
     };
 }
 export default class QuickColours extends Extension {
@@ -29,6 +40,8 @@ export default class QuickColours extends Extension {
         this.menu=Main.panel.statusArea.quickSettings.menu;
         this.prefs=this.getSettings();
         this.nodes=new Map();
+        this.ui=new Gio.Settings({schema_id:'org.gnome.desktop.interface'});
+        this.scheme=this.ui.connect('changed::color-scheme',()=>this.refresh());
         this.jobs=0;
         this.changed=this.prefs.connect('changed::palette',()=>this.refresh());
         this.open=this.menu.connect('open-state-changed',(_m,open)=>{
@@ -85,7 +98,8 @@ export default class QuickColours extends Extension {
         this.nodes.delete(a);
     }
     refresh(){
-        this.colours=palette(this.prefs.get_value('palette').deep_unpack());
+        const light=this.ui.get_string('color-scheme')!=='prefer-dark';
+        this.colours=palette(this.prefs.get_value('palette').deep_unpack(),light);
         const found=new Set();
         const visit=(a,source=null)=>{
             const has=k=>a.has_style_class_name?.(k);
@@ -95,6 +109,7 @@ export default class QuickColours extends Extension {
             else if(source&&(has('quick-toggle-title')||has('quick-toggle-icon')||has('quick-toggle-subtitle')))key='caption';
             else if(has('slider'))key='slider';
             else if(has('hx-pulse'))key='pulse';
+            else if(light&&(has('hx-unit')||has('hx-number')))key='reading';
             else if(has('hx-brand'))key='brand';
             else if(has('hx-track-fill'))key='bar';
             else if(has('hx-track-meter'))key='track';
@@ -106,6 +121,8 @@ export default class QuickColours extends Extension {
     }
     disable(){
         if(this.jobs)GLib.Source.remove(this.jobs);
+        this.ui.disconnect(this.scheme);
+        this.ui=null;
         this.prefs.disconnect(this.changed);
         this.menu.disconnect(this.open);
         if(this.added)this.grid.disconnect(this.added);
