@@ -4,7 +4,7 @@
 
 Lunar adds a moon-phase wallpaper, floating taskbar, desktop clock and media controls, Moon Grey styling, Orbit 4 notifications, animation controls and configurable Quick Settings. HEXANE Settings 3 includes PULSE Pro and Stats for Nerds. HEXANE Recovery is bundled.
 
-[Installation guide](#1-choose-the-recommended-layout) · [Before and after](#desktop-showcase) · [Press kit](LUNAR-PRESS.md) · [Report a bug](https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/issues)
+[Moon Grey R2 preview](MOON-GREY.md) · [Installation guide](#1-choose-the-recommended-layout) · [Before and after](#desktop-showcase) · [Press kit](LUNAR-PRESS.md) · [Report a bug](https://github.com/HexaneDynamicsOriginal/HEXANE-Lunar/issues)
 
 ![HEXANE Lunar on Zorin OS with a moon-phase wallpaper and three floating taskbar sections](screenshots/desktop.webp)
 
