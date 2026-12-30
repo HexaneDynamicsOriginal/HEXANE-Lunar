@@ -190,6 +190,28 @@ sha256sum -c SHA256SUMS
 The prebuilt Linux renderer is included. To rebuild it on Zorin with GCC and GdkPixbuf development files, run `gcc -O3 source/selene/moon.c -o source/selene/render -lm $(pkg-config --libs gdk-pixbuf-2.0)` before rebuilding the archive. The relief data is supplied separately from the executable inside source/selene.
 
 The release was tested against an isolated home and in-memory GNOME settings with a Zorin Taskbar schema. Live rendering and Shell behavior still require a Zorin session.
+## Lunar Fastfetch (optional)
+
+The [Moon Grey preset](optional/Lunar-Fastfetch.jsonc) draws the HEXANE logo in cyan and white and shows a compact system summary. It works best in a dark terminal at least 80 columns wide. Lunar Setup leaves your Fastfetch settings alone.
+
+With [Fastfetch](https://github.com/fastfetch-cli/fastfetch#installation) installed, preview the preset without changing your default configuration.
+
+```bash
+curl -fL https://raw.githubusercontent.com/HexaneDynamicsOriginal/HEXANE-Lunar/main/optional/Lunar-Fastfetch.jsonc -o "$HOME/Downloads/Lunar-Fastfetch.jsonc" &&
+fastfetch -c "$HOME/Downloads/Lunar-Fastfetch.jsonc"
+```
+
+To make it the default, run this after previewing. An existing config gets a numbered backup in the same folder.
+
+```bash
+dir="${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch"
+mkdir -p "$dir" &&
+cp --backup=numbered "$HOME/Downloads/Lunar-Fastfetch.jsonc" "$dir/config.jsonc" &&
+fastfetch
+```
+
+The preset omits your username and hostname. Check the shell prompt and window title before sharing screenshots.
+
 ## Desktop showcase
 
 ![Lunar desktop](screenshots/desktop.webp)

@@ -1,0 +1,90 @@
+{
+  "logo": {
+    "type": "data",
+    "source": "           $2▄██ $1██▄\n           $2███ $1▀█████▄\n    $1▄██    $2███ $2█▄ $1▀██████▄\n $1▄████▀    $2███ ██▀█▄  $1▀█████▄\n$1███▀ $2▄█    ███ ██  ▀██▄ $1 ▀███\n$1██  $2███    ███ ██    ▀██  $1 ██\n$1██  $2███    ███ ██     ██  $1 ██\n$1██  $2███▄▄▄▄███ ██     ██  $1 ██\n$1██  $2███▀▀▀▀███ ██     ██  $1 ██\n$1██  $2███    ███ ██     ██  $1 ██\n$1██  $2███    ███ ██    ▄██  $1 ██\n$1███▄ $2▀█    ███ ██  ▄██▀ $1 ▄███\n $1▀████▄    $2███ ██▄█▀  $1▄█████▀\n    $1▀██    $2███ $2█▀ $1▄██████▀\n           $2███ $1▄█████▀\n           $2▀██ $1██▀",
+    "color": {
+      "1": "38;2;0;222;242",
+      "2": "38;2;243;246;252"
+    },
+    "padding": {
+      "left": 1,
+      "right": 4,
+      "top": 1
+    }
+  },
+  "display": {
+    "separator": "  ",
+    "color": {
+      "keys": "38;2;179;194;220",
+      "output": "38;2;235;240;249"
+    }
+  },
+  "modules": [
+    "break",
+    {
+      "type": "custom",
+      "format": "{#1;38;2;245;247;255}H E X A N E    {#38;2;0;222;242}L U N A R{#}"
+    },
+    {
+      "type": "custom",
+      "format": "{#38;2;94;111;137}──────────────────────────────────────{#}"
+    },
+    {
+      "type": "os",
+      "key": "System   ",
+      "format": "{pretty-name:31}"
+    },
+    {
+      "type": "kernel",
+      "key": "Kernel   ",
+      "format": "{release:31}"
+    },
+    {
+      "type": "de",
+      "key": "Desktop  ",
+      "format": "{pretty-name:18} {version:10}"
+    },
+    {
+      "type": "wm",
+      "key": "Session  ",
+      "format": "{pretty-name:18}  {protocol-name:10}"
+    },
+    {
+      "type": "terminal",
+      "key": "Terminal ",
+      "format": "{pretty-name:30}"
+    },
+    "break",
+    {
+      "type": "cpu",
+      "key": "CPU      ",
+      "format": "{name:31}"
+    },
+    {
+      "type": "gpu",
+      "key": "GPU      ",
+      "format": "{name:31}"
+    },
+    {
+      "type": "memory",
+      "key": "Memory   ",
+      "format": "{used}  /  {total}"
+    },
+    {
+      "type": "display",
+      "key": "Display  ",
+      "format": "{width} × {height}  ·  {refresh-rate} Hz"
+    },
+    {
+      "type": "uptime",
+      "key": "Uptime   ",
+      "format": "{?days}{days}d {?}{hours}h {minutes}m"
+    },
+    "break",
+    {
+      "type": "custom",
+      "format": "{#38;2;62;73;94}███ {#38;2;100;116;142}███ {#38;2;151;166;192}███ {#38;2;197;208;230}███ {#38;2;242;247;255}███ {#38;2;0;222;242}███ {#}"
+    },
+    "break"
+  ]
+}
