@@ -218,8 +218,6 @@ export class Panel {
         if (!v) return;
         this.direct.delete(a);
         for (const id of v.ids) safely(()=>a.disconnect(id));
-        if (v.clone) safely(()=>v.clone.destroy());
-        if (v.strip) safely(()=>v.strip.destroy());
         if (v.lifted!=null) safely(()=>{if (a.translation_y===v.lifted) a.translation_y=v.originalY;});
         if (v.applied!=null) safely(()=>{if(a.translation_x===v.applied) a.translation_x=v.origin;});
     }
@@ -269,7 +267,7 @@ export class Panel {
             const a=slot.a;
             let v=this.direct.get(a);
             if (!v) {
-                v={ids:[],clone:null,originalY:a.translation_y??0,origin:a.translation_x??0,applied:null};
+                v={ids:[],originalY:a.translation_y??0,origin:a.translation_x??0,applied:null};
                 this.direct.set(a,v);
                 for(const sig of ['notify::allocation','notify::mapped','notify::visible'])
                     safely(()=>v.ids.push(a.connect(sig,()=>this.soon())));
@@ -292,98 +290,38 @@ export class Panel {
         });
         return {slots,bins,dx};
     }
-    present(panel,r,m,layout) {
-        // Use the actual Zorin control actors as live paint sources. Original
-        // actors stay in their parent, receive clicks, and own all indicators.
-        const root=Main.layoutManager.uiGroup??Main.uiGroup;
-        if (!root) return false;
-        let anchor=panel;
-        while (anchor.get_parent() && anchor.get_parent()!==root) anchor=anchor.get_parent();
-        if (anchor.get_parent()!==root) return false;
-        const bg=Main.layoutManager._bgManagers?.[m.index]?.backgroundActor ??
-            Main.layoutManager._backgroundGroup;
-        if (!bg || !Clutter.Clone || !root.insert_child_above || bg.width<=0 || bg.height<=0) return false;
-        if (!this.base.get_parent()) root.insert_child_above(this.base,anchor);
-        if(this.above!==anchor) {
-            root.set_child_above_sibling(this.base,anchor);
-            this.above=anchor;
-        }
-        frame(this.base,r.x,r.y,r.w,r.h);
-        if (this.background!==bg) {
-            this.paper?.destroy();
-            this.paper=new Clutter.Clone({source:bg,reactive:false});
-            this.base.insert_child_at_index(this.paper,0);
-            this.background=bg;
-        }
-        const pos=bg.get_transformed_position();
-        frame(this.paper,Math.round(pos[0]-r.x),Math.round(pos[1]-r.y),bg.width,bg.height);
-        for(const {a} of layout.slots) {
-            const v=this.direct.get(a);
-            if (!v.clone) {
-                v.clone=new Clutter.Clone({source:a,reactive:false});
-                this.base.add_child(v.clone);
-            }
-            frame(v.clone,Math.round(a.x+(a.translation_x??0)),Math.round(a.y+(a.translation_y??0)),a.width,a.height);
-        }
-        return true;
-    }
     lift() {
         if (!this.morph.room || !this.roomRect) return;
         const r=this.roomRect;
         const open=(1-this.morph.t)*r.h/52;
         const extra=Math.round((6+((this.morph.opts.height??48)-48)/2)*open);
         frame(this.base,r.x,r.y-extra,r.w,r.h+extra);
-        if (this.paper && this.paper.visible) this.paper.y=this.paperTop+extra;
         for (const [a,v] of this.direct) {
-            // Move the real input actor and its visible copy as a pair.
+            // Keep input and paint on the same native actor.
             const y=v.originalY-Math.round(8*open);
             if (a.translation_y!==y) a.translation_y=y;
             v.lifted=y;
-            if (!v.clone) continue;
-            v.clone.y=Math.round(a.y+y+extra);
-            // Reposition only the native bottom edge. No second running marker.
-            const up=Math.round(5*open);
-            if (v.middle && up>0 && Math.abs(a.height-r.h)<=1 && a.width>0) {
-                const band=Math.round(a.height*6/52);
-                const split=a.height-band;
-                if (!v.strip) {
-                    v.strip=new Clutter.Clone({source:a,reactive:false,visible:false});
-                    this.base.add_child(v.strip);
-                }
-                frame(v.strip,v.clone.x,v.clone.y-up,a.width,a.height);
-                v.strip.set_clip(0,split,a.width,band);
-                v.clone.set_clip(0,0,a.width,split);
-                v.strip.show();
-            } else if (v.strip) {
-                v.clone.remove_clip();
-                v.strip.hide();
-            }
         }
     }
     drawDirect(panel,m,r,layout,merged) {
-        let painted=false;
-        try {painted=this.present(panel,r,m,layout);} catch(e) {this.note('overlay '+e.message);}
-        if (!painted) {
-            for (const v of this.direct.values()) if (v.clone) {v.clone.destroy();v.clone=null;v.strip?.destroy();v.strip=null;}
-            const root=Main.layoutManager.uiGroup??Main.uiGroup;
-            let anchor=panel;
-            while (anchor.get_parent() && anchor.get_parent()!==root) anchor=anchor.get_parent();
-            if (!root || anchor.get_parent()!==root) {this.restore();this.note('no panel parent');return;}
-            if (!this.base.get_parent()) root.insert_child_below(this.base,anchor);
-            root.set_child_below_sibling(this.base,anchor);
-            this.above=null;
-            frame(this.base,r.x,r.y,r.w,r.h);
-            this.clear(panel);
-            if(anchor!==panel) this.clear(anchor);
-            if (this.paper) this.paper.hide();
-        } else this.paper.show();
+        // Paint only the islands. A clone above the original controls can
+        // expose two sets of icons whenever the background isn't opaque.
+        const anchor=top(panel);
+        if (!anchor) {this.restore();return;}
+        if (this.inside) {
+            this.base.get_parent()?.remove_child(this.base);
+            this.inside=null;
+        }
+        if (!this.base.get_parent()) Main.uiGroup.insert_child_below(this.base,anchor);
+        else if (this.anchor!==anchor) Main.uiGroup.set_child_below_sibling(this.base,anchor);
+        this.anchor=anchor;
+        this.clearPanel(panel,r);
         this.roomRect=r;
-        this.paperTop=this.paper?.y??0;
         this.morph.room=true;
         this.merged=merged;
         this.morph.set(layout.bins,r.w,r.h,merged);
         this.base.show();
-        this.note((painted?'overlay':'underlay')+' '+r.w+'x'+r.h+' dx='+layout.dx+' '+(merged?'joined':'split'));
+        this.note('native '+r.w+'x'+r.h+' dx='+layout.dx+' '+(merged?'joined':'split'));
         // Hover is strictly optional. Failure to identify an icon never hides the bar.
         this.h.part('optional hover',()=>{
             const {apps}=panelControls(panel,m,this.base);
@@ -456,11 +394,6 @@ export class Panel {
             if (this.anchor!==anchor) Main.uiGroup.set_child_below_sibling(this.base,anchor);
             this.anchor=anchor;
             frame(this.base,m.x,r.y,m.width,r.h);
-        }
-        if (this.paper) {
-            const source=Main.layoutManager._backgroundGroup;
-            const [x,y]=source.get_transformed_position();
-            frame(this.paper,Math.round(x-m.x),Math.round(y-r.y),source.width||global.stage.width,source.height||global.stage.height);
         }
     }
     resetCenter() {
@@ -555,6 +488,7 @@ export class Panel {
         }
         const r=rect(panel);
         if (panel===Main.panel && r.w>=m.width*.75 && r.h>=24 && r.h<140) {
+            if (this.center) this.resetCenter();
             const layout=this.directLayout(panel,r,m);
             if (layout) {
                 const ws=global.workspace_manager.get_active_workspace();
@@ -583,6 +517,7 @@ export class Panel {
             const actor=w.get_compositor_private?.();
             return !actor || (actor.visible && actor.opacity!==0);
         });
+        if (this.morph.room) this.restore();
         this.align(groups,apps,panel,m);
         if (!groups && !merged && !this.morph.groups) {this.restore();return;}
         const h=r.h-Math.min(10,Math.round(r.h*.16)), y=r.y+Math.floor((r.h-h)/2);
@@ -603,17 +538,16 @@ export class Panel {
 
         this.launching=null;
         this.base.show();
-        const state=(this.inside?'inside':'below')+' native panel, wallpaper='+
-            (this.paper?'yes':'no')+', sections='+(local?.length??0)+', mode='+(merged?'rectangle':'floating');
+        const state=(this.inside?'inside':'below')+' native panel, sections='+(local?.length??0)+', mode='+(merged?'rectangle':'floating');
         if (state!==this.lastReport && (this.reports??0)<6) {
             this.lastReport=state;
             this.reports=(this.reports??0)+1;
             console.info?.('Lunar Panel v5 / '+state);
         }
-        if (this.inside) {
-            this.allocate();
-            // Also clear secondary full-width backgrounds inside the panel.
-        }
+        if (this.inside) this.allocate();
+        this.clearPanel(panel,r);
+    }
+    clearPanel(panel,r) {
         // Remove paint on full-width internal boxes as well as the outer Zorin panel.
         const strip=(a,depth)=>{
             if (depth>6) return;

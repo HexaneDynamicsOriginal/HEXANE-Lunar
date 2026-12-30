@@ -141,3 +141,8 @@
 .hx-menu.hx-tone-15 .quick-toggle:checked, .hx-menu.hx-tone-15 .quick-toggle-arrow:checked, .hx-menu.hx-tone-15 .quick-menu-toggle:checked .quick-toggle-arrow { background-color: rgb(255,186,212); color: #121826; }
 .hx-menu.hx-tone-15 .slider { -barlevel-active-background-color: rgb(255,186,212); }
 .hx-banners.hx-tone-15 .notification-banner { border-left: 3px solid rgb(255,186,212); }
+
+/* Popup Flow assigns the pointer zone to the hovered button. */
+.hx-menu .lf-left:hover { box-shadow: inset 4px 0 9px rgba(224,234,255,0.32); }
+.hx-menu .lf-mid:hover { box-shadow: inset 0 0 9px rgba(224,234,255,0.36); }
+.hx-menu .lf-right:hover { box-shadow: inset -4px 0 9px rgba(224,234,255,0.32); }
