@@ -21,7 +21,7 @@ const children = [[0,120],[350,420],[1180,220]].map(([x,width])=>({
     get_children:()=>[],connect:()=>1,disconnect(){}
 }));
 const base = Object.assign(new Widget(),{get_parent(){return this.parent},add_child(){}});
-const p = Object.assign(Object.create(Panel.prototype),{base,direct:new Map(),styles:new Map(),
+const p = Object.assign(Object.create(Panel.prototype),{base,backings:new Map(),direct:new Map(),styles:new Map(),
     h:{part(){}},note(){},morph:new Morph(base)});
 p.morph.onLayout=()=>p.lift();
 const r={x:0,y:848,w:1400,h:52};
@@ -79,3 +79,21 @@ for (const light of [true,false,true,false]){
     }
 }
 console.log('Day/night panel, default and custom palette checks passed');
+const active=palette(defaults,true).button(true,false);
+assert.match(active,/background-gradient-start:rgba\(68,82,106,1\)/);
+assert.match(active,/background-gradient-end:rgba\(68,82,106,1\)/);
+assert.doesNotMatch(palette(defaults,false).button(true,false),/gradient/);
+const background=new Widget();
+Object.assign(background,{width:1272,height:48,visible:true,reactive:false,opacity:213,name:'panel-background',get_children:()=>[]});
+const fake={get_parent:()=>uiGroup,get_children:()=>[background],height:48};
+St.Button=class {};
+p.morph.light=true;
+p.clearPanel(fake,{w:1272,h:48});
+assert.equal(background.opacity,0);
+background.style+='background-color:white;';
+p.clearPanel(fake,{w:1272,h:48});
+assert.doesNotMatch(background.style,/white/);
+p.morph.light=false;
+p.clearPanel(fake,{w:1272,h:48});
+assert.equal(background.opacity,213);
+console.log('Tile stops and backing reset passed');

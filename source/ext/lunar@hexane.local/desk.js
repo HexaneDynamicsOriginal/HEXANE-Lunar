@@ -78,6 +78,14 @@ export class Desk {
         this.root.add_child(this.detail);
         Main.layoutManager.addChrome(this.root,{affectsInputRegion:true,affectsStruts:false,trackFullscreen:true});
         host.clean(()=>{ Main.layoutManager.removeChrome(this.root); this.root.destroy(); });
+        const appearance=new Gio.Settings({schema_id:'org.gnome.desktop.interface'});
+        const syncDay=()=>{
+            if(appearance.get_string('color-scheme')==='prefer-dark')
+                this.root.remove_style_class_name('hx-day');
+            else this.root.add_style_class_name('hx-day');
+        };
+        host.hook(appearance,'changed::color-scheme',syncDay);
+        syncDay();
         host.hook(Main.overview,'showing',()=>{this.root.hide();this.expand('');});
         host.hook(Main.overview,'hidden',()=>this.place());
         host.hook(Main.layoutManager,'monitors-changed',()=>this.place());

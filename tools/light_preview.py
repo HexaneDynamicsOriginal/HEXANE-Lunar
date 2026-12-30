@@ -5,7 +5,15 @@ import os
 import sys
 import zipfile
 
-FILES = ('ext/lunar@hexane.local/glass.js',
+PRIOR = {
+    "ext/lunar@hexane.local/glass.js": "b95e21bcc684c1df579dad1d6a550a2b8b102423d490f66d1418d7a4f346f17d",
+    "ext/moon-grey@hexane.local/extension.js": "53b27413a467bea6b0e023c3370bc161d09f6aef895d93f2da41b9f8f17cdcc8",
+    "ext/moon-grey@hexane.local/stylesheet.css": "bd177b9cfa9456672e0bb89bcedac8b7a5edc4cb04b2b8a592eb6acd123984f8",
+    "ext/quick-colours@hexane.local/extension.js": "a63ea56487ae132ffa607469fa98bcbd986dc7dc47f28c382bcbf903672fc634"
+}
+
+FILES = ('ext/lunar@hexane.local/desk.js',
+         'ext/lunar@hexane.local/glass.js',
          'ext/moon-grey@hexane.local/extension.js',
          'ext/moon-grey@hexane.local/stylesheet.css',
          'ext/quick-colours@hexane.local/extension.js')
@@ -23,7 +31,8 @@ def update(g, stable, preview, mode):
         path = g['path'](name)
         data = read(path)
         entry = record['files'].get(name)
-        need(entry and sha(data)==entry[1] and data in (stable[name], preview[name]),
+        need(entry and sha(data)==entry[1] and data is not None and
+             (data in (stable[name], preview[name]) or sha(data)==PRIOR.get(name)),
              'Unrecognised file, stopping before writing. Check '+name+' or run stable Setup --repair first.')
         new = stable[name] if mode=='--undo' else preview[name]
         if data!=new:

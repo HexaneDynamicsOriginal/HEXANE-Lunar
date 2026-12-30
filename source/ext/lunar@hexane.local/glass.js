@@ -178,6 +178,7 @@ export class Panel {
     constructor(h) {
         this.h=h;
         this.styles=new Map();
+        this.backings=new Map();
         this.icons=new Map();
         this.base=new St.Widget({reactive:false,visible:false,clip_to_allocation:true,layout_manager:new Clutter.FixedLayout()});
         this.direct=new Map();
@@ -187,7 +188,10 @@ export class Panel {
         const ui=new Gio.Settings({schema_id:'org.gnome.desktop.interface'});
         const syncScheme=()=>{
             this.morph.light=ui.get_string('color-scheme')!=='prefer-dark';
-            if (this.morph.width) this.morph.paint();
+            if (this.morph.width) {
+                this.morph.paint();
+                this.soon();
+            }
         };
         h.hook(ui,'changed::color-scheme',syncScheme);
         syncScheme();
@@ -225,6 +229,13 @@ export class Panel {
         h.hook(Main.panel,'notify::allocation',()=>this.soon());
         h.hook(Main.panel,'notify::mapped',()=>this.soon());
         h.hook(Main.panel,'notify::style',()=>this.soon());
+        // Re-evaluate backing actors after Zorin finishes replacing its theme.
+        const theme=St.ThemeContext.get_for_stage(global.stage);
+        h.hook(theme,'changed',()=>{
+            this.soon();
+            h.forget(this.themeJob);
+            this.themeJob=h.later(400,()=>this.soon());
+        });
         h.hook(Shell.AppSystem.get_default(),'app-state-changed',()=>this.soon());
         h.hook(Shell.WindowTracker.get_default(),'notify::focus-app',()=>this.soon());
         h.later(1800,()=>this.soon());
@@ -456,20 +467,26 @@ export class Panel {
         this.morph.target=null;
         for (const [a,v] of this.styles) safely(()=>{if(a.get_style()===v.newStyle) a.set_style(v.old);});
         this.styles.clear();
+        this.restoreBackings();
         this.base.hide();
     }
     clear(a) {
         if (!a?.get_style || !a.set_style) return;
         const old=a.get_style();
         const record=this.styles.get(a);
-        if ((record && old===record.newStyle) || old?.includes(transparent)) return;
+        if ((record && old===record.newStyle) || old?.trim().endsWith(transparent)) return;
         // If another extension actively controls the same surface, stop fighting over it.
         const now=Date.now();
         const recent=record && now-record.since<2500;
-        if (recent && record.count>=2) return;
+        if (recent && record.count>=3) return;
         const keep=(old??'').split(';').map(x=>x.trim()).filter(x=>x && !/^(background(?:-[a-z-]+)?|border-image|box-shadow|border-color)\s*:/i.test(x));
-        const newStyle=[...keep,transparent].join('; ');
-        this.styles.set(a,{old,newStyle,since:recent?record.since:now,count:recent?record.count+1:1});
+        const reset=this.morph.light?'background: transparent; border-image: none; '+transparent:transparent;
+        const newStyle=[...keep,reset].join('; ');
+        // A theme refresh may append a new colour after Lunar's reset.
+        // Keep the unmodified style so rollback never reinstalls our reset.
+        const original=record && old?.includes(transparent)?record.old:old;
+        if (old===newStyle) return;
+        this.styles.set(a,{old:original,newStyle,since:recent?record.since:now,count:recent?record.count+1:1});
         a.set_style(newStyle);
     }
     watch({icon,button}) {
@@ -569,7 +586,13 @@ export class Panel {
         if (this.inside) this.allocate();
         this.clearPanel(panel,r);
     }
+    restoreBackings() {
+        for (const [actor,opacity] of this.backings)
+            safely(()=>{if(actor.opacity===0)actor.opacity=opacity;});
+        this.backings.clear();
+    }
     clearPanel(panel,r) {
+        if (!this.morph.light) this.restoreBackings();
         // Remove paint on full-width internal boxes as well as the outer Zorin panel.
         const strip=(a,depth)=>{
             if (depth>6) return;
@@ -588,7 +611,14 @@ export class Panel {
                     if (b===this.base || b===panel || b.reactive || !b.visible || b.width<r.w*.95 ||
                             b.height<r.h*.70 || b.height>r.h+12) continue;
                     const id=(b.name??'')+' '+(b.get_style_class_name?.()??'');
-                    if (b.get_children().length===0 || /panel[-_ ]?(background|bg)|background[-_ ]?panel|taskbar[-_ ]?(background|bg)/i.test(id)) this.clear(b);
+                    const backing=/(?:panel|taskbar)[-_ ]?(?:background|bg)|background[-_ ]?panel/i.test(id);
+                    if (b.get_children().length===0 || backing) this.clear(b);
+                    // A dedicated texture can paint independently of St CSS.
+                    // Never suppress wrappers containing controls.
+                    if (this.morph.light && backing && b.get_children().length===0 && b.opacity>0) {
+                        if(!this.backings.has(b))this.backings.set(b,b.opacity);
+                        b.opacity=0;
+                    }
                 }
             }
         }

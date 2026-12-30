@@ -20,13 +20,18 @@ function palette([on,bg,accent,alpha],light=false){
     if(!on||![bg,accent].every(x=>/^#[0-9a-f]{6}$/i.test(x)))return null;
     const back=rgb(bg),active=rgb(accent),fg=ink(back);
     const towards=rgb(fg);
-    const paint=(a,o=1)=>'background-image:none;background-color:rgba('+a.join(',')+','+o+');color:'+ink(a)+';';
+    const paint=(a,o=1,tile=false)=>{
+        const fill='rgba('+a.join(',')+','+o+')';
+        // Zorin can style a checked tile with a separate gradient layer.
+        const stops=light&&tile?'background-gradient-start:'+fill+';background-gradient-end:'+fill+';':'';
+        return 'background-image:none;background-color:'+fill+';'+stops+'color:'+ink(a)+';';
+    };
     const surface=mix(back,towards,.105);
     return {
         panel:paint(back,Math.max(.65,Math.min(1,alpha/100)))+'border-color:rgba('+towards.join(',')+',0.19);',
-        button:(checked,hover)=>paint(hover?mix(checked?active:surface,checked?rgb(ink(active)):towards,.09):checked?active:surface),
+        button:(checked,hover)=>paint(hover?mix(checked?active:surface,checked?rgb(ink(active)):towards,.09):checked?active:surface,1,true),
         slider:'-barlevel-active-background-color:'+accent+';-barlevel-background-color:rgb('+mix(back,towards,.22).join(',')+');color:'+fg+';',
-        pulse:paint(mix(back,[0,0,0],.18)),bar:'background-color:'+accent+';',
+        pulse:paint(mix(back,[0,0,0],light ? .07 : .18)),bar:'background-color:'+accent+';',
         reading:'color:'+fg+';',brand:'color:'+(light?fg:accent)+';',track:'background-color:rgb('+mix(back,towards,.22).join(',')+');'
     };
 }
