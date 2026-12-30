@@ -39,3 +39,16 @@ with tempfile.TemporaryDirectory() as d, zipfile.ZipFile(kit) as z:
         for n in names:assert path(n).read_bytes()==z.read('stable/'+n)
         assert json.loads(record.read_bytes())==payload
         print('Preview apply, repeat, edit protection and rollback passed',v)
+
+# The weekday cell has a fixed width. It must never be a theme class.
+desk=(root/'source/ext/lunar@hexane.local/desk.js').read_text()
+theme=(root/'source/ext/moon-grey@hexane.local/extension.js').read_text()
+css=(root/'source/ext/moon-grey@hexane.local/stylesheet.css').read_text()
+assert "label(index===0?'Today':day,'hx-day')" in desk
+for script in (desk,theme):
+    assert "style_class_name('hx-day')" not in script
+    assert "add_style_class_name('hx-lunar-light-scheme')" in script
+    assert "remove_style_class_name('hx-lunar-light-scheme')" in script
+assert '.hx-day' not in css
+assert '.hx-lunar-light-scheme.hx-desk .hx-sky' in css
+print('Theme/weekday class separation passed')

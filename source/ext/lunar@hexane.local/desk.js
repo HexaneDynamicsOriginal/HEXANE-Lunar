@@ -81,8 +81,8 @@ export class Desk {
         const appearance=new Gio.Settings({schema_id:'org.gnome.desktop.interface'});
         const syncDay=()=>{
             if(appearance.get_string('color-scheme')==='prefer-dark')
-                this.root.remove_style_class_name('hx-day');
-            else this.root.add_style_class_name('hx-day');
+                this.root.remove_style_class_name('hx-lunar-light-scheme');
+            else this.root.add_style_class_name('hx-lunar-light-scheme');
         };
         host.hook(appearance,'changed::color-scheme',syncDay);
         syncDay();

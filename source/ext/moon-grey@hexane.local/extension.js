@@ -15,8 +15,8 @@ export default class MoonGrey extends Extension {
         const sync=()=>{
             for(const actor of this.targets){
                 if(this.ui.get_string('color-scheme')==='prefer-dark')
-                    actor.remove_style_class_name('hx-day');
-                else actor.add_style_class_name('hx-day');
+                    actor.remove_style_class_name('hx-lunar-light-scheme');
+                else actor.add_style_class_name('hx-lunar-light-scheme');
             }
         };
         this.scheme=this.ui.connect('changed::color-scheme',sync);
@@ -25,7 +25,7 @@ export default class MoonGrey extends Extension {
     disable(){
         this.ui.disconnect(this.scheme);
         this.ui=null;
-        for(const actor of this.targets)actor.remove_style_class_name('hx-day');
+        for(const actor of this.targets)actor.remove_style_class_name('hx-lunar-light-scheme');
         this.targets=[];
         for (const a of this.actors) a.remove_style_class_name('moon-grey');
         this.actors=[];
